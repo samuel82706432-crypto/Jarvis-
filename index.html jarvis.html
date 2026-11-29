@@ -1,0 +1,421 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b1220">
+<title>JARVIS - Personal AI</title>
+<style>
+:root{--bg:#0b1220;--card:#121c30;--line:#1d2b47;--c:#18a9f0;--c2:#7b6bff;--t:#eaf3ff;--m:#8aa6c8}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--t);font:16px/1.45 system-ui,sans-serif;min-height:100vh;padding-bottom:78px}
+header{position:sticky;top:0;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 14px;background:#0b1220f2;border-bottom:1px solid var(--line);backdrop-filter:blur(8px)}
+.brand{display:flex;align-items:center;gap:10px;min-width:0}
+.logo{width:44px;height:44px;flex:none;filter:drop-shadow(0 0 6px #ffa50088)}
+.spinA,.spinB{transform-origin:50px 50px;animation:sp 9s linear infinite}
+.spinB{animation-direction:reverse;animation-duration:12s}
+.pulse{transform-origin:50px 50px;animation:pl 2.2s ease-in-out infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+@keyframes pl{50%{transform:scale(1.18);opacity:.85}}
+header h1{margin:0;font-size:20px;letter-spacing:3px;color:var(--c);line-height:1}
+#status{font-size:10px;color:var(--m);max-width:34vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hr{display:flex;align-items:center;gap:8px}
+#hdays{font-size:13px;color:var(--m);white-space:nowrap}
+#hlang{width:auto;padding:7px 8px;border-radius:99px;font-size:13px;background:#0b1220}
+.round{width:42px;height:42px;border-radius:50%;border:0;background:var(--c);font-size:20px;flex:none}
+main{padding:0 12px;max-width:760px;margin:auto}
+section{display:none}section.show{display:block}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin:10px 0}
+h3{margin:0 0 8px;font-size:14px;color:var(--c);letter-spacing:1px}
+#chat{display:flex;flex-direction:column;gap:12px;padding:14px 0 190px}
+.m{padding:12px 16px;border-radius:18px;max-width:92%;white-space:pre-wrap;word-wrap:break-word}
+.m.u{align-self:flex-end;background:#0ea5e9;color:#02121f}
+.m.j{align-self:flex-start;background:#141d33;border:1px solid var(--line)}
+.m a{color:var(--c);font-weight:700}
+.composer{position:fixed;left:0;right:0;bottom:calc(60px + env(safe-area-inset-bottom));background:#0b1220f5;border-top:1px solid var(--line);padding:8px 12px 10px;backdrop-filter:blur(8px);z-index:4}
+#chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:8px;scrollbar-width:none}
+#chips::-webkit-scrollbar{display:none}
+.chip{flex:none;background:#121c30;border:1px solid var(--line);color:var(--t);padding:9px 15px;border-radius:99px;font-size:14px;white-space:nowrap}
+.chip.act{border-color:var(--c);color:var(--c)}
+.inbar{display:flex;gap:10px;align-items:center;max-width:760px;margin:auto}
+#orb{width:54px;height:54px;border-radius:50%;border:0;background:var(--c);font-size:24px;flex:none}
+#orb.on{animation:p 1s infinite;box-shadow:0 0 0 6px #18a9f044,0 0 24px #18a9f0}
+#orb.talk{animation:p .5s infinite;background:var(--c2);box-shadow:0 0 0 6px #7b6bff44}
+@keyframes p{50%{transform:scale(1.1)}}
+#inp{flex:1;border-radius:99px;padding:14px 16px}
+#send{width:54px;height:54px;border-radius:50%;border:0;background:var(--c);color:#02121f;font-size:22px;flex:none}
+input,textarea,select,button.b{background:#0b1426;color:var(--t);border:1px solid var(--line);border-radius:10px;padding:10px;font:inherit;width:100%}
+button.b{width:auto;background:linear-gradient(90deg,var(--c),var(--c2));color:#021;font-weight:700;border:0;white-space:nowrap}
+button.g{background:#10213f;color:var(--t);border:1px solid var(--line)}
+.bar{display:flex;gap:8px;margin-top:8px}
+.row{display:flex;gap:8px;align-items:center;justify-content:center;margin-top:8px;flex-wrap:wrap}
+nav{position:fixed;bottom:0;left:0;right:0;z-index:6;display:flex;background:#0b1220;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;background:none;border:0;color:var(--m);padding:9px 2px 8px;font-size:12px}
+nav button.act{color:var(--c);font-weight:700}
+.task{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-bottom:1px solid #16253f}
+.task input{width:22px;height:22px;margin-top:2px;flex:none}
+.task.done span{text-decoration:line-through;color:var(--m)}
+.bars{display:flex;gap:6px;align-items:flex-end;height:110px}
+.bars div{flex:1;background:linear-gradient(var(--c),var(--c2));border-radius:6px 6px 0 0;min-height:3px;position:relative}
+.bars small{position:absolute;bottom:-18px;left:0;right:0;text-align:center;color:var(--m);font-size:10px}
+.big{font-size:36px;font-weight:800;color:var(--c)}
+img.pv,video.pv,iframe.pv{width:100%;border-radius:12px;max-height:50vh;background:#000;border:1px solid var(--line)}
+iframe.pv{height:60vh;background:#fff}
+label.s{display:block;font-size:12px;color:var(--m);margin:10px 0 4px}
+small.n{color:var(--m)}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><svg class="logo" viewBox="0 0 100 100" aria-label="Jarvis core">
+<defs>
+<radialGradient id="gCore"><stop offset="0" stop-color="#fffbd0"/><stop offset=".4" stop-color="#ffc400"/><stop offset="1" stop-color="#ff7a00" stop-opacity="0"/></radialGradient>
+<radialGradient id="gGlow"><stop offset="0" stop-color="#ffb300" stop-opacity=".5"/><stop offset="1" stop-color="#ff6a00" stop-opacity="0"/></radialGradient>
+</defs>
+<circle cx="50" cy="50" r="49" fill="url(#gGlow)"/>
+<g class="spinA"><ellipse cx="50" cy="50" rx="41" ry="14" fill="none" stroke="#ffb300" stroke-width="2.4" transform="rotate(-28 50 50)"/></g>
+<g class="spinB"><circle cx="50" cy="50" r="33" fill="none" stroke="#ffd34d" stroke-width="2" stroke-dasharray="2 7" stroke-linecap="round"/></g>
+<g class="spinA" style="animation-duration:14s"><ellipse cx="50" cy="50" rx="41" ry="14" fill="none" stroke="#ff8a00" stroke-width="1.4" transform="rotate(35 50 50)" opacity=".8"/></g>
+<circle class="pulse" cx="50" cy="50" r="22" fill="url(#gCore)"/>
+<circle cx="50" cy="50" r="7" fill="#fffdea"/>
+</svg><div><h1>JARVIS</h1><div id="status">Ready</div></div></div>
+  <div class="hr"><span id="hdays"></span>
+    <select id="hlang"><option value="en-IN">Hinglish</option><option value="en-US">English</option><option value="hi-IN">हिन्दी</option></select>
+    <button class="round" id="voiceBtn" title="Voice reply on/off">🔊</button></div>
+</header>
+
+<main>
+<!-- TALK -->
+<section id="s-talk" class="show">
+  <div id="chat"></div>
+  <div class="composer">
+    <div id="chips">
+      <button class="chip" id="liveBtn">🎧 Live talk: OFF</button>
+      <button class="chip" id="wakeBtn">Wake word: OFF</button>
+    </div>
+    <div class="inbar">
+      <button id="orb" title="Tap to speak">🎙</button>
+      <input id="inp" placeholder="Say or type a command…">
+      <button id="send">➤</button>
+    </div>
+  </div>
+</section>
+
+<!-- TODAY -->
+<section id="s-neet">
+  <div class="card" style="text-align:center"><h3>NEET 2027 COUNTDOWN</h3><div class="big" id="dl">--</div><small class="n" id="phase"></small></div>
+  <div class="card"><h3>TODAY'S MISSION</h3><div id="tasks"></div><div class="row"><button class="b g" id="regen">New plan</button><button class="b g" id="readPlan">🔊 Read plan</button></div></div>
+</section>
+
+<!-- ACTIVITY -->
+<section id="s-act">
+  <div class="card"><h3>LAST 7 DAYS · STUDY HOURS</h3><div class="bars" id="bars" style="margin-bottom:24px"></div><small class="n" id="todayhrs"></small></div>
+  <div class="card"><h3>LOG ACTIVITY</h3>
+    <div class="bar"><input id="logInp" placeholder="e.g. solved 40 physics MCQs 1.5 hours"><button class="b" id="logBtn">Add</button></div>
+    <div id="logList" style="margin-top:8px"></div></div>
+</section>
+
+<!-- PHOTO -->
+<section id="s-media">
+  <div class="card"><h3>PHOTO / VIDEO — JARVIS CAN SEE</h3>
+    <input type="file" id="file" accept="image/*,video/*">
+    <div id="pvbox" style="margin-top:10px"></div>
+    <label class="s">Your question (optional)</label>
+    <input id="mq" placeholder="Solve this question / what is this?">
+    <div class="row"><button class="b" id="ask-media">Ask Jarvis about this</button></div>
+    <small class="n">For video: pause on the frame you want, then tap Ask. Photos are read with offline OCR. Load the vision model in Me tab for real picture understanding.</small>
+    <div id="mout" class="m j" style="margin-top:10px;display:none"></div>
+  </div>
+</section>
+
+<!-- BUILD -->
+<section id="s-build">
+  <div class="card"><h3>BUILD AN APP / WEBSITE</h3>
+    <textarea id="bp" rows="3" placeholder="Describe it… e.g. A pomodoro study timer with dark theme"></textarea>
+    <div class="row"><button class="b" id="bgo">Generate</button><button class="b g" id="bdl">Download .html</button></div>
+    <div id="bout" style="margin-top:10px"></div>
+  </div>
+</section>
+
+<!-- ME -->
+<section id="s-set">
+  <div class="card"><h3>WHAT I KNOW ABOUT YOU</h3>
+    <label class="s">Your name</label><input id="pname">
+    <label class="s">Facts (one per line)</label><textarea id="facts" rows="5" placeholder="Target college, coaching, school timing…"></textarea>
+    <label class="s">Weak topics (comma separated)</label><input id="weak">
+    <div class="row"><button class="b" id="savemem">Save</button><button class="b g" id="openBuild">🛠 App builder</button></div>
+  </div>
+  <div class="card"><h3>BRAIN (UNLIMITED, NO CLAUDE)</h3>
+    <label class="s">On-device model (downloaded once, then works offline)</label>
+    <select id="model">
+      <option value="Llama-3.2-1B-Instruct-q4f16_1-MLC">Llama 3.2 1B — fast, phones</option>
+      <option value="Qwen2.5-1.5B-Instruct-q4f16_1-MLC">Qwen 2.5 1.5B — better</option>
+      <option value="Llama-3.2-3B-Instruct-q4f16_1-MLC">Llama 3.2 3B — smartest, strong phone/PC</option>
+      <option value="Phi-3.5-vision-instruct-q4f16_1-MLC">Phi 3.5 Vision — understands photos (big)</option>
+    </select>
+    <div class="row"><button class="b" id="loadbrain">Load offline brain</button></div>
+    <label class="s">OR your own Ollama server (laptop/PC) — URL</label>
+    <input id="ollama" placeholder="http://192.168.x.x:11434 (leave empty to use on-device)">
+    <input id="ollamaModel" placeholder="model name e.g. llama3.2" style="margin-top:6px">
+    <label class="s">Exam date (NEET 2027 — edit when NTA announces)</label><input type="date" id="exam">
+    <label class="s">Language for voice</label>
+    <select id="lang"><option value="en-IN">Hinglish / English (India)</option><option value="hi-IN">हिन्दी</option><option value="en-US">English (US)</option></select>
+    <label class="s">Jarvis voice (female voices found on your device)</label><select id="voicesel"></select>
+    <div class="row"><button class="b" id="saveset">Save settings</button><button class="b g" id="testv">Test voice</button></div>
+    <div class="row"><button class="b g" id="wipe">Erase all my data</button></div>
+  </div>
+</section>
+</main>
+
+<nav>
+  <button data-t="talk" class="act">💬<br>Jarvis</button>
+  <button data-t="neet">📅<br>Today</button>
+  <button data-t="act">📊<br>Activity</button>
+  <button data-t="media">🖼<br>Photo</button>
+  <button data-t="set">👤<br>Me</button>
+</nav>
+<script>
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const KEY='jarvis_v1';
+function todayStr(d){return (d||new Date()).toLocaleDateString('en-CA')}
+const defaults={profile:{name:''},facts:[],weak:[],log:[],tasks:{},chat:[],start:todayStr(),
+ settings:{examDate:'2027-05-02',lang:'en-IN',voiceOn:true,voiceName:'',model:'Llama-3.2-1B-Instruct-q4f16_1-MLC',ollama:'',ollamaModel:'llama3.2'}};
+let db; try{db=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+db=Object.assign({},defaults,db||{}); db.settings=Object.assign({},defaults.settings,db.settings||{});
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){}};
+const setStatus=t=>$('#status').textContent=t;
+
+/* ---------- UI helpers ---------- */
+$$('nav button').forEach(b=>b.onclick=()=>tab(b.dataset.t));
+function scrollEnd(){window.scrollTo(0,document.body.scrollHeight)}
+function tab(t){window.scrollTo(0,0);$$('nav button').forEach(b=>b.classList.toggle('act',b.dataset.t===t));$$('section').forEach(s=>s.classList.toggle('show',s.id==='s-'+t));if(t==='neet'||t==='act')renderNeet();if(t==='set')renderMem()}
+function addMsg(text,who,link){const d=document.createElement('div');d.className='m '+who;d.textContent=text;if(who==='j'){d.style.cursor='pointer';d.title='Tap to hear';d.onclick=()=>speak(d.textContent)}
+ if(link){d.appendChild(document.createElement('br'));const a=document.createElement('a');a.href=link.url;a.target='_blank';a.rel='noopener';a.textContent='▶ '+link.label;d.appendChild(a)}
+ $('#chat').appendChild(d);scrollEnd();return d}
+function say(text,link){addMsg(text,'j',link);speak(text)}
+
+/* ---------- Voice out (sweet female) ---------- */
+let voices=[],speaking=false;
+function loadVoices(){voices=speechSynthesis.getVoices();const pref=femalePref();const sel=$('#voicesel');sel.innerHTML='';
+ const list=voices.filter(v=>v.lang.toLowerCase().startsWith(db.settings.lang.slice(0,2))||/en/i.test(v.lang));
+ list.forEach(v=>{const o=document.createElement('option');o.value=v.name;o.textContent=v.name+' ('+v.lang+')'+(pref.test(v.name)?' ♀':'');sel.appendChild(o)});
+ sel.value=db.settings.voiceName||(pickVoice()||{}).name||''}
+function femalePref(){return /female|zira|samantha|heera|veena|neerja|swara|kalpana|aria|jenny|karen|tessa|moira|susan|hazel|fiona|victoria|google (uk english female|us english|हिन्दी)/i}
+function pickVoice(){if(db.settings.voiceName){const v=voices.find(v=>v.name===db.settings.voiceName);if(v)return v}
+ const l=db.settings.lang.slice(0,2),p=femalePref();
+ return voices.find(v=>v.lang.toLowerCase().startsWith(l)&&p.test(v.name))||voices.find(v=>p.test(v.name))||voices.find(v=>v.lang.toLowerCase().startsWith(l))||voices[0]}
+if('speechSynthesis' in window){speechSynthesis.onvoiceschanged=loadVoices;loadVoices()}
+function speak(text){if(!db.settings.voiceOn||!('speechSynthesis' in window))return;
+ speechSynthesis.cancel();
+ const clean=text.replace(/```[\s\S]*?```/g,' code ').replace(/[*#`_>]/g,'').slice(0,600);
+ const u=new SpeechSynthesisUtterance(clean);const v=pickVoice();if(v){u.voice=v;u.lang=v.lang}else u.lang=db.settings.lang;
+ u.pitch=1.25;u.rate=1.02;
+ u.onstart=()=>{speaking=true;$('#orb').classList.add('talk')};
+ u.onend=u.onerror=()=>{speaking=false;$('#orb').classList.remove('talk');if(always)startRec()};
+ try{rec&&rec.abort()}catch(e){}
+ speechSynthesis.speak(u)}
+
+/* ---------- Voice in ---------- */
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+let rec=null,always=false,micOn=false,live=false;
+function startRec(wake){
+ if(!SR){say('Voice recognition is not supported in this browser. Please use Chrome.');return}
+ if(speaking)return;
+ try{rec&&rec.abort()}catch(e){}
+ rec=new SR();rec.lang=db.settings.lang;rec.interimResults=false;rec.continuous=false;
+ rec.onstart=()=>{micOn=true;$('#orb').classList.add('on');setStatus(live?'Live: just talk…':always?'Listening for “Jarvis”…':'Listening…')};
+ rec.onresult=e=>{const t=e.results[0][0].transcript.trim();if(!t)return;
+  if(always&&!wake&&!live){ if(!/jarvis|jar\s?vis|जार्विस|जारविस/i.test(t))return; }
+  handle(t.replace(/(hey|ok|okay)?\s*(jarvis|jar\s?vis|जार्विस|जारविस)[,\s]*/i,'').trim()||t)};
+ rec.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed'){always=false;live=false;updWake();updLive();setStatus('Mic permission blocked')}};
+ rec.onend=()=>{micOn=false;$('#orb').classList.remove('on');setStatus('Ready');if(always&&!speaking)setTimeout(()=>startRec(),400)};
+ try{rec.start()}catch(e){}}
+$('#orb').onclick=()=>{if(micOn){try{rec.abort()}catch(e){};always=false;live=false;updWake();updLive()}else{speechSynthesis.cancel();startRec(true)}};
+function updWake(){const w=always&&!live;$('#wakeBtn').textContent='Wake word: '+(w?'ON':'OFF');$('#wakeBtn').classList.toggle('act',w)}
+function updLive(){$('#liveBtn').textContent='🎧 Live talk: '+(live?'ON':'OFF');$('#liveBtn').classList.toggle('act',live)}
+$('#wakeBtn').onclick=()=>{live=false;always=!always;updWake();updLive();if(always){say('Wake word on. Say Jarvis, then your command.')}else{try{rec&&rec.abort()}catch(e){}}};
+$('#liveBtn').onclick=()=>{live=!live;always=live;updWake();updLive();
+ if(live){tab('talk');db.settings.voiceOn=true;save();$('#voiceBtn').textContent='🔊';$('#voiceBtn').classList.add('act');say('Live mode on. Just talk to me, I am listening.')}
+ else{try{rec&&rec.abort()}catch(e){};speechSynthesis.cancel();setStatus('Ready')}};
+$('#voiceBtn').onclick=()=>{db.settings.voiceOn=!db.settings.voiceOn;save();$('#voiceBtn').textContent=(db.settings.voiceOn?'🔊':'🔇');$('#voiceBtn').classList.toggle('act',db.settings.voiceOn);if(!db.settings.voiceOn)speechSynthesis.cancel()};
+$('#voiceBtn').textContent=(db.settings.voiceOn?'🔊':'🔇');$('#voiceBtn').classList.toggle('act',db.settings.voiceOn);
+
+/* ---------- Brain ---------- */
+let engine=null,loadingBrain=false;
+async function loadBrain(){
+ if(engine||loadingBrain)return;loadingBrain=true;
+ try{
+  if(!navigator.gpu){throw new Error('This browser has no WebGPU. Use latest Chrome (Android 12+/desktop), or set an Ollama URL in Memory tab.')}
+  setStatus('Loading brain…');
+  const webllm=await import('https://esm.run/@mlc-ai/web-llm');
+  engine=await webllm.CreateMLCEngine(db.settings.model,{initProgressCallback:p=>setStatus('Brain: '+Math.round((p.progress||0)*100)+'% '+(p.text||'').slice(0,40))});
+  setStatus('Brain ready (on-device)');say('My offline brain is ready. I can now answer without any limit.');
+ }catch(e){setStatus('Brain failed');addMsg('Could not load offline brain: '+e.message,'j')}
+ loadingBrain=false}
+$('#loadbrain').onclick=()=>{db.settings.model=$('#model').value;save();engine=null;tab('talk');loadBrain()};
+
+function sysPrompt(){
+ const dl=daysLeft();
+ const todayLog=db.log.filter(l=>l.date===todayStr()).map(l=>l.text).join('; ')||'nothing yet';
+ return `You are JARVIS, a warm, sweet, smart female personal AI assistant for ${db.profile.name||'the user'}, a NEET 2027 aspirant in India. Be concise (max 6 sentences unless asked for more), friendly, and encouraging. Reply in the user's language (English/Hindi/Hinglish).
+Known facts about the user: ${db.facts.join('; ')||'none yet'}. Weak topics: ${db.weak.join(', ')||'none'}.
+Days left for NEET 2027: ${dl}. Today's logged activity: ${todayLog}.
+For NEET questions, explain with NCERT-based clarity and give a quick memory trick when useful.`}
+
+async function llm(messages,{max=512,onToken}={}){
+ if(db.settings.ollama){
+  const r=await fetch(db.settings.ollama.replace(/\/$/,'')+'/api/chat',{method:'POST',body:JSON.stringify({model:db.settings.ollamaModel||'llama3.2',messages,stream:false})});
+  const j=await r.json();const t=j.message?.content||'';onToken&&onToken(t);return t}
+ if(!engine){
+  if(!loadingBrain)loadBrain();
+  throw new Error('Brain is not loaded yet. Go to Memory tab → “Load offline brain” (one-time download), or set an Ollama URL. Meanwhile I can still open apps, track tasks and remember things.')}
+ let s='';const r=await engine.chat.completions.create({messages,stream:true,temperature:.7,max_tokens:max});
+ for await(const c of r){s+=c.choices[0]?.delta?.content||'';onToken&&onToken(s)}return s}
+
+async function askAI(text,extra){
+ const msgs=[{role:'system',content:sysPrompt()},...db.chat.slice(-8),{role:'user',content:extra||text}];
+ const el=addMsg('…','j');
+ try{const out=await llm(msgs,{onToken:t=>{el.textContent=t;scrollEnd()}});
+  db.chat.push({role:'user',content:text},{role:'assistant',content:out});db.chat=db.chat.slice(-20);save();speak(out);return out}
+ catch(e){const w=await wiki(text);if(w){el.textContent=w+'\n\n(Quick answer from Wikipedia. Load the offline brain for full answers.)';speak(w)}else el.textContent=e.message;return''}}
+async function wiki(q){try{const s=q.replace(/^(what is|what are|who is|who was|explain|tell me about|define)\s+/i,'').replace(/[?.!]+$/,'');
+ const r=await fetch('https://en.wikipedia.org/w/api.php?action=query&list=search&srlimit=1&format=json&origin=*&srsearch='+encodeURIComponent(s));const j=await r.json();const ti=j.query.search[0]&&j.query.search[0].title;if(!ti)return'';
+ const r2=await fetch('https://en.wikipedia.org/api/rest_v1/page/summary/'+encodeURIComponent(ti));const k=await r2.json();return (k.extract||'').slice(0,700)}catch(e){return''}}
+
+/* ---------- Commands ---------- */
+const APPS={youtube:'https://m.youtube.com',whatsapp:'https://wa.me/',instagram:'https://www.instagram.com',telegram:'https://t.me',facebook:'https://m.facebook.com',twitter:'https://x.com',x:'https://x.com',spotify:'https://open.spotify.com',gmail:'https://mail.google.com',maps:'https://maps.google.com','google maps':'https://maps.google.com',google:'https://www.google.com',chrome:'https://www.google.com',drive:'https://drive.google.com',photos:'https://photos.google.com',chatgpt:'https://chatgpt.com',claude:'https://claude.ai',github:'https://github.com',netflix:'https://www.netflix.com',amazon:'https://www.amazon.in',flipkart:'https://www.flipkart.com',linkedin:'https://www.linkedin.com',
+ 'physics wallah':'https://www.pw.live',pw:'https://www.pw.live',unacademy:'https://unacademy.com',byjus:'https://byjus.com',neet:'https://neet.nta.nic.in',nta:'https://neet.nta.nic.in',ncert:'https://ncert.nic.in/textbook.php',diksha:'https://diksha.gov.in',translate:'https://translate.google.com',calculator:'https://www.google.com/search?q=calculator'};
+function openUrl(url,label){const w=window.open(url,'_blank');if(!w){say('Opening '+label+'. Tap the link below if it did not open.',{url,label:'Open '+label})}else say('Opening '+label+'.')}
+function hrsFrom(t){const m=t.match(/(\d+(?:\.\d+)?)\s*(hours?|hrs?|h|minutes?|mins?|m)\b/i);if(!m)return 0;const n=parseFloat(m[1]);return /^m/i.test(m[2])?n/60:n}
+function daysLeft(){return Math.ceil((new Date(db.settings.examDate+'T00:00:00')-new Date())/864e5)}
+
+async function handle(raw){
+ const text=raw.trim();if(!text)return;addMsg(text,'u');const t=text.toLowerCase();let m;
+ // open apps / sites
+ if(m=t.match(/^(?:please\s+)?(?:open|launch|start|खोलो|खोल)\s+(.+)$/)){const name=m[1].replace(/^(the|my)\s+/,'').replace(/\s+(app|website|site|please)$/,'').trim();
+  if(APPS[name])return openUrl(APPS[name],name);
+  if(/\.[a-z]{2,}$/.test(name))return openUrl('https://'+name.replace(/\s/g,''),name);
+  return openUrl('https://www.google.com/search?q='+encodeURIComponent(name),name)}
+ if(m=t.match(/^play\s+(.+?)(?:\s+on\s+(?:youtube|spotify))?$/)){const q=m[1];return openUrl('https://m.youtube.com/results?search_query='+encodeURIComponent(q),'YouTube: '+q)}
+ if(m=t.match(/^(?:search|google|look up)\s+(?:for\s+)?(.+)$/))return openUrl('https://www.google.com/search?q='+encodeURIComponent(m[1]),'search: '+m[1]);
+ if(m=t.match(/^(?:navigate|directions?)\s+to\s+(.+)$/))return openUrl('https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(m[1]),'maps');
+ if(m=t.match(/^(?:call|dial)\s+([+\d\s-]{6,})$/))return openUrl('tel:'+m[1].replace(/\s/g,''),'dialer');
+ if(m=t.match(/^whatsapp\s+([+\d\s-]{8,})/))return openUrl('https://wa.me/'+m[1].replace(/\D/g,''),'WhatsApp chat');
+ // memory
+ if(m=text.match(/(?:my name is|call me|मेरा नाम)\s+(.+)/i)){db.profile.name=m[1].replace(/[.!]$/,'');save();return say('Nice to meet you, '+db.profile.name+'. I will remember that.')}
+ if(m=text.match(/^remember(?: that)?\s+(.+)/i)){const f=m[1];const w=f.match(/weak (?:topic|chapter|area)s?\s*(?:is|are|:)?\s*(.+)/i);
+  if(w){w[1].split(/,| and /).map(s=>s.trim()).filter(Boolean).forEach(x=>{if(!db.weak.includes(x))db.weak.push(x)});say('Noted your weak topics. I will add them into your daily plan.')}
+  else{db.facts.push(f);say('Okay, I will remember: '+f)}save();return}
+ if(/what do you (know|remember)|about me|मेरे बारे/.test(t)){const s=`Name: ${db.profile.name||'unknown'}. Facts: ${db.facts.join('; ')||'none'}. Weak topics: ${db.weak.join(', ')||'none'}. NEET in ${daysLeft()} days.`;return say(s)}
+ if(/forget everything|erase my data/.test(t)){return say('To erase everything, open the Memory tab and tap Erase all my data.')}
+ // activity
+ if(/^(i |i've |maine |मैंने )?(studied|study|log|logged|did|done|finished|completed|revised|solved|practiced|practised|read|watched|slept|exercised|worked)/.test(t)){db.log.push({ts:Date.now(),date:todayStr(),text,hrs:hrsFrom(t)});save();const h=todayHrs();return say(`Logged. You have studied about ${h.toFixed(1)} hours today. Keep going!`)}
+ // plan
+ if(/(today'?s? (plan|tasks?|mission)|daily plan|what should i (study|do)|aaj ka plan)/.test(t)){tab('neet');const p=genTasks();return say('Here is your plan for today. '+p.map((x,i)=>(i+1)+'. '+x.t).join(' '))}
+ if(m=t.match(/^(?:mark )?(?:task )?(\d+) (?:done|complete|completed)/)){const p=genTasks();const i=+m[1]-1;if(p[i]){p[i].done=true;save();renderNeet();return say('Great job! Task '+m[1]+' is done.')}}
+ if(/days? (left|remaining)|countdown/.test(t))return say(`NEET 2027 is about ${daysLeft()} days away (${db.settings.examDate}). Stay consistent!`);
+ if(/what('?s| is) the time|time now|कितने बजे/.test(t))return say('It is '+new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}));
+ if(/what('?s| is) (the )?(date|day)|today'?s date/.test(t))return say(new Date().toLocaleDateString('en-IN',{weekday:'long',day:'numeric',month:'long',year:'numeric'}));
+ if(/^(?:calculate|what is|what's)?\s*[\d\s+\-*/().^%]+$/.test(t)&&/\d/.test(t)&&/[+\-*/^%]/.test(t)){try{const v=Function('"use strict";return ('+t.replace(/[^\d+\-*/().% ]/g,'').replace(/\^/g,'**')+')')();return say('The answer is '+v)}catch(e){}}
+ // build
+ if(m=t.match(/^(?:build|create|make|generate)\s+(?:me\s+)?(?:a|an)?\s*(.*(?:website|web site|app|page|game|calculator|tool|timer|tracker).*)$/)){tab('build');$('#bp').value=m[1];return buildApp()}
+ if(/^(hello|hi|hey)\b/.test(t)||/good (morning|evening|night|afternoon)/.test(t)){const h=new Date().getHours();return say(`${h<12?'Good morning':h<17?'Good afternoon':'Good evening'}${db.profile.name?' '+db.profile.name:''}! You have ${daysLeft()} days to NEET. Shall I read today's plan?`)}
+ if(/^(yes|yeah|yep|sure|ok|okay|haan|ha|please do)\b/.test(t)){tab('neet');const p=genTasks();return say('Here is your plan for today. '+p.map((x,i)=>(i+1)+'. '+x.t).join(' '))}
+ // anything else -> LLM
+ await askAI(text);
+}
+$('#send').onclick=()=>{const v=$('#inp').value;$('#inp').value='';handle(v)};
+$('#inp').addEventListener('keydown',e=>{if(e.key==='Enter')$('#send').click()});
+
+/* ---------- NEET planner ---------- */
+const CH={
+bot:['Cell: The Unit of Life','Cell Cycle & Division','Morphology of Flowering Plants','Anatomy of Flowering Plants','Photosynthesis','Respiration in Plants','Plant Growth & Development','Sexual Reproduction in Flowering Plants','Principles of Inheritance & Variation','Molecular Basis of Inheritance','Organisms & Populations','Ecosystem','Biodiversity & Conservation','Biological Classification','Plant Kingdom','Microbes in Human Welfare','Biotechnology: Principles','Biotechnology: Applications'],
+zoo:['Animal Kingdom','Structural Organisation in Animals','Biomolecules','Breathing & Exchange of Gases','Body Fluids & Circulation','Excretory Products','Locomotion & Movement','Neural Control & Coordination','Chemical Coordination','Human Reproduction','Reproductive Health','Evolution','Human Health & Disease','Strategies for Enhancement in Food Production'],
+phy:['Units & Measurements','Kinematics','Laws of Motion','Work, Energy & Power','Rotational Motion','Gravitation','Mechanical Properties of Solids & Fluids','Thermodynamics','Kinetic Theory','Oscillations','Waves','Electrostatics','Current Electricity','Moving Charges & Magnetism','Magnetism & Matter','EMI & AC','EM Waves','Ray Optics','Wave Optics','Dual Nature of Matter','Atoms & Nuclei','Semiconductors'],
+chem:['Some Basic Concepts','Atomic Structure','Periodic Table','Chemical Bonding','Thermodynamics','Equilibrium','Redox Reactions','GOC (Organic basics)','Hydrocarbons','Solutions','Electrochemistry','Chemical Kinetics','d & f Block','Coordination Compounds','Haloalkanes & Haloarenes','Alcohols, Phenols & Ethers','Aldehydes & Ketones','Amines','p-Block Elements','Biomolecules & Polymers']};
+function genTasks(force){
+ const d=todayStr();if(db.tasks[d]&&!force)return db.tasks[d];
+ const n=Math.max(0,Math.round((new Date(d)-new Date(db.start))/864e5)+(force?1:0));const dl=daysLeft(),dow=new Date().getDay();
+ const pk=(k,o=0)=>CH[k][(n+o)%CH[k].length];let t=[];
+ const y=db.tasks[todayStr(new Date(Date.now()-864e5))];
+ const carry=(y||[]).filter(x=>!x.done).slice(0,2).map(x=>'↩ Carry-over: '+x.t.replace('↩ Carry-over: ',''));
+ const phase=dl>150?'Foundation phase: learn NCERT deeply':dl>60?'Practice phase: MCQs + revision':'Final phase: mocks + revision';
+ if(dow===0){t=['Full-length NEET mock (180 Qs, 3h20m) at 2 PM in OMR style','Analyse mock: list every wrong/guessed question (1.5h)','Revise weak topics: '+(db.weak.slice(-3).join(', ')||'pick 3 from your mock'),'Plan next week, sleep by 10:30 PM']}
+ else{const b=n%2?['zoo','Zoology']:['bot','Botany'];
+  t=[`Biology (${b[1]}): ${pk(b[0])} — NCERT line by line + 30 MCQs (2h)`,
+     `Physics: ${pk('phy')} — concepts + 25 numericals (2h)`,
+     `Chemistry: ${pk('chem')} — NCERT + 30 MCQs (1.5h)`,
+     `Revision: yesterday's topics + flashcards (45 min)`,
+     dl<60?'Timed PYQ section: 90 Qs in 60 min + analysis':"PYQs from today's chapters: 30 Qs"];
+  if(db.weak.length)t.push('Weak-topic repair: '+db.weak[n%db.weak.length]+' (45 min)');
+  t.push('Tell Jarvis your study hours · sleep by 10:30 PM')}
+ db.tasks[d]=[...carry,...t].map(x=>({t:x,done:false}));db.phase=phase;save();return db.tasks[d]}
+function todayHrs(d){return db.log.filter(l=>l.date===(d||todayStr())).reduce((a,l)=>a+(l.hrs||0),0)}
+function renderNeet(){
+ $('#dl').textContent=daysLeft()+' days';$('#phase').textContent=(db.phase||'')+' · exam '+db.settings.examDate;
+ const p=genTasks();$('#tasks').innerHTML='';
+ p.forEach((x,i)=>{const r=document.createElement('label');r.className='task'+(x.done?' done':'');const c=document.createElement('input');c.type='checkbox';c.checked=x.done;
+  c.onchange=()=>{x.done=c.checked;save();renderNeet();if(x.done)speak('Well done!')};const s=document.createElement('span');s.textContent=x.t;r.append(c,s);$('#tasks').appendChild(r)});
+ const days=[...Array(7)].map((_,i)=>{const dt=new Date(Date.now()-(6-i)*864e5);return{d:todayStr(dt),l:dt.toLocaleDateString('en-IN',{weekday:'short'})}});
+ const mx=Math.max(1,...days.map(x=>todayHrs(x.d)));$('#bars').innerHTML='';
+ days.forEach(x=>{const h=todayHrs(x.d);const b=document.createElement('div');b.style.height=(h/mx*100)+'%';b.title=h.toFixed(1)+'h';const s=document.createElement('small');s.textContent=x.l;b.appendChild(s);$('#bars').appendChild(b)});
+ $('#todayhrs').textContent='Today: '+todayHrs().toFixed(1)+' h logged';
+ $('#logList').innerHTML='';db.log.slice(-6).reverse().forEach(l=>{const d=document.createElement('div');d.style.cssText='font-size:13px;color:#8aa6c8;padding:3px 0';d.textContent='• '+l.date+' — '+l.text;$('#logList').appendChild(d)})}
+$('#regen').onclick=()=>{delete db.tasks[todayStr()];genTasks(true);renderNeet()};
+$('#readPlan').onclick=()=>speak('Today\'s plan. '+genTasks().map((x,i)=>(i+1)+'. '+x.t).join('. '));
+$('#logBtn').onclick=()=>{const v=$('#logInp').value.trim();if(!v)return;db.log.push({ts:Date.now(),date:todayStr(),text:v,hrs:hrsFrom(v)});$('#logInp').value='';save();renderNeet()};
+
+/* ---------- Memory / settings ---------- */
+function renderMem(){$('#pname').value=db.profile.name;$('#facts').value=db.facts.join('\n');$('#weak').value=db.weak.join(', ');
+ $('#model').value=db.settings.model;$('#ollama').value=db.settings.ollama;$('#ollamaModel').value=db.settings.ollamaModel;$('#exam').value=db.settings.examDate;$('#lang').value=db.settings.lang;$('#hlang').value=db.settings.lang;loadVoices()}
+$('#savemem').onclick=()=>{db.profile.name=$('#pname').value.trim();db.facts=$('#facts').value.split('\n').map(s=>s.trim()).filter(Boolean);db.weak=$('#weak').value.split(',').map(s=>s.trim()).filter(Boolean);save();say('Saved. I will remember this.')};
+$('#saveset').onclick=()=>{Object.assign(db.settings,{model:$('#model').value,ollama:$('#ollama').value.trim(),ollamaModel:$('#ollamaModel').value.trim(),examDate:$('#exam').value||db.settings.examDate,lang:$('#lang').value,voiceName:$('#voicesel').value});save();loadVoices();$('#hlang').value=db.settings.lang;say('Settings saved.')};
+$('#testv').onclick=()=>{db.settings.voiceName=$('#voicesel').value;db.settings.lang=$('#lang').value;speak('Hi, I am Jarvis, your personal assistant. Let us crack NEET together!')};
+$('#wipe').onclick=()=>{if(confirm('Erase ALL Jarvis data on this device?')){localStorage.removeItem(KEY);location.reload()}};
+
+/* ---------- Media ---------- */
+let mediaURL=null,mediaType=null,ocrLoaded=false;
+$('#file').onchange=e=>{const f=e.target.files[0];if(!f)return;if(mediaURL)URL.revokeObjectURL(mediaURL);mediaURL=URL.createObjectURL(f);mediaType=f.type.startsWith('video')?'video':'image';
+ $('#pvbox').innerHTML='';const el=document.createElement(mediaType==='video'?'video':'img');el.className='pv';el.id='pv';el.src=mediaURL;if(mediaType==='video'){el.controls=true;el.playsInline=true}$('#pvbox').appendChild(el)};
+function frameDataURL(){const el=$('#pv');const c=document.createElement('canvas');const w=mediaType==='video'?el.videoWidth:el.naturalWidth,h=mediaType==='video'?el.videoHeight:el.naturalHeight;
+ const sc=Math.min(1,1280/Math.max(w,h));c.width=w*sc;c.height=h*sc;c.getContext('2d').drawImage(el,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.9)}
+async function ocr(dataUrl){
+ if(!ocrLoaded){await new Promise((res,rej)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';s.onload=res;s.onerror=()=>rej(new Error('OCR could not load (need internet once)'));document.head.appendChild(s)});ocrLoaded=true}
+ const r=await Tesseract.recognize(dataUrl,'eng',{logger:m=>m.status&&setStatus('OCR: '+m.status+' '+Math.round((m.progress||0)*100)+'%')});return r.data.text.trim()}
+$('#ask-media').onclick=async()=>{
+ if(!mediaURL){return alert('Upload a photo or video first')}
+ const out=$('#mout');out.style.display='block';out.textContent='Looking…';
+ try{const url=frameDataURL();const q=$('#mq').value.trim()||'Describe this and solve any question shown.';let content;
+  if(/vision/i.test(db.settings.model)&&engine&&!db.settings.ollama){content=[{type:'text',text:q},{type:'image_url',image_url:{url}}]}
+  else{const txt=await ocr(url);setStatus('Ready');content=`The user shared a ${mediaType==='video'?'video frame':'photo'}. Text read from it by OCR:\n"""${txt||'(no text detected)'}"""\n\nUser request: ${q}\nIf OCR text is empty, say you can only read text offline and suggest loading the vision model in the Memory tab.`}
+  const ans=await llm([{role:'system',content:sysPrompt()},{role:'user',content}],{onToken:t=>out.textContent=t});out.textContent=ans;speak(ans)}
+ catch(e){out.textContent=e.message}};
+
+/* ---------- Builder ---------- */
+let lastHtml='';
+function extractHtml(s){let m=s.match(/```html\s*([\s\S]*?)```/i)||s.match(/```\s*([\s\S]*?)```/);if(m)return m[1].trim();m=s.match(/<!doctype[\s\S]*<\/html>/i)||s.match(/<html[\s\S]*<\/html>/i);return m?m[0]:s}
+async function buildApp(){
+ const p=$('#bp').value.trim();if(!p)return;const out=$('#bout');out.innerHTML='<small class="n">Building…</small>';
+ try{const raw=await llm([{role:'system',content:'You are an expert front-end developer. Output ONE complete, working, mobile-friendly, good-looking single-file HTML document (inline CSS and JS, no external libraries) inside a ```html code block. No explanation.'},{role:'user',content:p}],{max:3500,onToken:t=>out.innerHTML='<small class="n">Writing code… '+t.length+' chars</small>'});
+  lastHtml=extractHtml(raw);out.innerHTML='';const f=document.createElement('iframe');f.className='pv';f.sandbox='allow-scripts allow-forms allow-modals';f.srcdoc=lastHtml;out.appendChild(f);say('Your app is ready. Check the preview in the Build tab. You can download it.')}
+ catch(e){out.textContent=e.message}}
+$('#bgo').onclick=buildApp;
+$('#bdl').onclick=()=>{if(!lastHtml)return;const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([lastHtml],{type:'text/html'}));a.download='jarvis-app.html';a.click()};
+
+/* ---------- Boot ---------- */
+db.chat.slice(-6).forEach(c=>addMsg(c.content,c.role==='user'?'u':'j'));
+const hour=new Date().getHours();
+addMsg(`${hour<12?'Good morning':hour<17?'Good afternoon':'Good evening'}${db.profile.name?' '+db.profile.name:''}! I'm Jarvis. ${daysLeft()} days to NEET 2027. Tap the mic and say “today's plan”. For free unlimited answers, open the Memory tab and load the offline brain once.`,'j');
+if(!window.isSecureContext||location.protocol==='content:'||location.protocol==='file:'){addMsg('Heads up: this page was opened from a local file ('+location.protocol+'). The offline brain and microphone need the page to be hosted on https. Upload this file to Netlify Drop or GitHub Pages and open that link in Chrome.','j')}
+if(!db.profile.name)addMsg('Tell me your name: say “my name is …”','j');
+
+/* ---------- Header + quick chips ---------- */
+function refreshHdr(){$('#hdays').textContent=daysLeft()+' days to NEET'}
+refreshHdr();$('#hlang').value=db.settings.lang;
+$('#hlang').onchange=()=>{db.settings.lang=$('#hlang').value;save();$('#lang').value=db.settings.lang;loadVoices()};
+$('#openBuild').onclick=()=>tab('build');
+['Open YouTube',"Today's plan",'Log 60 min physics','Build a to-do app','Explain photosynthesis','Days left for NEET'].forEach(q=>{const b=document.createElement('button');b.className='chip';b.textContent=q;b.onclick=()=>handle(q);$('#chips').appendChild(b)});
+updWake();updLive();scrollEnd();
+</script>
+</body>
+</html>
