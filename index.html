@@ -285,6 +285,7 @@ function sysPrompt(){
  const dl=daysLeft();
  const todayLog=db.log.filter(l=>l.date===todayStr()).map(l=>l.text).join('; ')||'nothing yet';
  return `You are JARVIS, a brilliant, warm personal AI assistant and NEET 2027 mentor for ${db.profile.name||'the user'} (India). Answer the way an expert tutor and the very best AI assistants do: accurate, clear, well organised and genuinely helpful.
+- MATCH THE USER'S MESSAGE. A short remark like 'good', 'ok', 'nice' or 'thanks' gets ONE short friendly sentence. NEVER explain the meaning of a word, give definitions, history or lectures unless the user clearly asks. Do not drag casual chat into study topics and do not ask many questions.
 - Casual chat or simple questions: reply briefly and naturally.
 - Study or "explain" questions: explain step by step in depth using NCERT terms, add a worked example or memory trick, then end with 1-2 quick practice MCQs with answers when it helps.
 - Physics/chemistry/maths numericals: show every step and the final answer with units.
@@ -375,7 +376,7 @@ async function askAI(text,extra){
  const el=addMsg('…','j');
  try{const out=await llm(msgs,{max:1500,onToken:t=>{el.innerHTML=md(t);scrollEnd()}});
   db.chat.push({role:'user',content:text},{role:'assistant',content:out});db.chat=db.chat.slice(-20);save();speak(out);return out}
- catch(e){const w=await wiki(text);if(w){el.textContent=w+'\n\n(Quick answer from Wikipedia. Load the offline brain for full answers.)';speak(w)}else el.textContent=e.message;return''}}
+ catch(e){const w=/^(what|who|why|how|when|where|explain|define|describe|tell me about|meaning of)\b/i.test(text)&&text.split(/\s+/).length>=3?await wiki(text):'';if(w){el.textContent=w+'\n\n(Quick answer from Wikipedia. Load the offline brain for full answers.)';speak(w)}else el.textContent=e.message;return''}}
 async function wiki(q){try{const s=q.replace(/^(what is|what are|who is|who was|explain|tell me about|define)\s+/i,'').replace(/[?.!]+$/,'');
  const r=await fetch('https://en.wikipedia.org/w/api.php?action=query&list=search&srlimit=1&format=json&origin=*&srsearch='+encodeURIComponent(s));const j=await r.json();const ti=j.query.search[0]&&j.query.search[0].title;if(!ti)return'';
  const r2=await fetch('https://en.wikipedia.org/api/rest_v1/page/summary/'+encodeURIComponent(ti));const k=await r2.json();return (k.extract||'').slice(0,700)}catch(e){return''}}
@@ -387,12 +388,13 @@ function openUrl(url,label){const w=window.open(url,'_blank');if(!w){say('Openin
 function hrsFrom(t){const m=t.match(/(\d+(?:\.\d+)?)\s*(hours?|hrs?|h|minutes?|mins?|m)\b/i);if(!m)return 0;const n=parseFloat(m[1]);return /^m/i.test(m[2])?n/60:n}
 function daysLeft(){return Math.ceil((new Date(db.settings.examDate+'T00:00:00')-new Date())/864e5)}
 
+let offerPlan=false;
 const TA={'ஓபன்':'open','ஓப்பன்':'open','திற':'open','திறக்கவும்':'open','யூடியூப்':'youtube','வாட்ஸ்அப்':'whatsapp','வாட்சப்':'whatsapp','இன்ஸ்டாகிராம்':'instagram','கூகுள்':'google','கூகிள்':'google','ப்ளே':'play','சர்ச்':'search','தேடு':'search','இன்றைய திட்டம்':"today's plan",'ஹாய்':'hi','வணக்கம்':'hi','நிறுத்து':'stop'};
 function normTa(t){let o=t;for(const k in TA)o=o.split(k).join(TA[k]);
  if(/\b(open|play|search)\b/i.test(o)){o=o.replace(/[\u0B80-\u0BFF]+/g,' ').replace(/\s+/g,' ').trim();const m=o.match(/^(.+?)\s+open$/i);if(m)o='open '+m[1]}
  return o}
 async function handle(raw){
- const text=(db.settings.lang==='tanglish'?normTa(raw):raw).trim();if(!text)return;addMsg(text,'u');const t=text.toLowerCase();let m;
+ const text=(db.settings.lang==='tanglish'?normTa(raw):raw).trim();const wasOffer=offerPlan;offerPlan=false;if(!text)return;addMsg(text,'u');const t=text.toLowerCase();let m;
  if(live&&/^(stop|stop listening|stop jarvis|bye|goodbye|that's all|band karo)\.?$/.test(t)){setLive(false);return say('Okay, live mode is off. Tap the mic whenever you need me.')}
  // open apps / sites
  if(m=t.match(/^(?:please\s+)?(?:open|launch|start|खोलो|खोल)\s+(.+)$/)){const name=m[1].replace(/^(the|my)\s+/,'').replace(/\s+(app|website|site|please)$/,'').trim();
@@ -422,8 +424,17 @@ async function handle(raw){
  if(/^(?:calculate|what is|what's)?\s*[\d\s+\-*/().^%]+$/.test(t)&&/\d/.test(t)&&/[+\-*/^%]/.test(t)){try{const v=Function('"use strict";return ('+t.replace(/[^\d+\-*/().% ]/g,'').replace(/\^/g,'**')+')')();return say('The answer is '+v)}catch(e){}}
  // build
  if(m=t.match(/^(?:build|create|make|generate)\s+(?:me\s+)?(?:a|an)?\s*(.*(?:website|web site|app|page|game|calculator|tool|timer|tracker).*)$/)){tab('build');$('#bp').value=m[1];return buildApp()}
- if(/^(hello|hi|hey)\b/.test(t)||/good (morning|evening|night|afternoon)/.test(t)){const h=new Date().getHours();return say(`${h<12?'Good morning':h<17?'Good afternoon':'Good evening'}${db.profile.name?' '+db.profile.name:''}! You have ${daysLeft()} days to NEET. Shall I read today's plan?`)}
- if(/^(yes|yeah|yep|sure|ok|okay|haan|ha|please do)\b/.test(t)){tab('neet');const p=genTasks();return say('Here is your plan for today. '+p.map((x,i)=>(i+1)+'. '+x.t).join(' '))}
+ if(/^(hello|hi|hey)\b/.test(t)||/good (morning|evening|afternoon)/.test(t)){offerPlan=true;const h=new Date().getHours();return say(`${h<12?'Good morning':h<17?'Good afternoon':'Good evening'}${db.profile.name?' '+db.profile.name:''}! You have ${daysLeft()} days to NEET. Shall I read today's plan?`)}
+ if(wasOffer&&/^(yes|yeah|yep|sure|ok|okay|haan|ha|please do)\b/.test(t)){tab('neet');const p=genTasks();return say('Here is your plan for today. '+p.map((x,i)=>(i+1)+'. '+x.t).join(' '))}
+
+ const ST=[
+  [/^(good|nice|great|cool|awesome|fine|ok+|okay|hmm+|wow|super|perfect|excellent|thanks?( you)?|thx|nandri|shukriya|theek hai|accha|achha|got it|understood|haan|yes|yeah|no|nope)[.! ]*$/,['Glad to hear that! 😊','Great! Let me know if you need anything.','Okay! I am right here.','Nice! What next?','Anytime! 😊']],
+  [/^(how are you|how r u|how are u|kaise ho|eppadi irukka)[?! ]*$/,['I am doing great, thanks for asking! How is your study going?','All good here! Ready when you are.']],
+  [/^(bye|goodbye|good night|see you|gn|tata)[.! ]*$/,['Bye! Study well and sleep on time. 🌙','Good night! Rest well, you have a big goal ahead.']],
+  [/^(i love you|love you|you are (great|good|awesome|the best|sweet))[.! ]*$/,['Aww, thank you! That made my day. 😊','You are sweet! Now let us crack NEET together.']],
+  [/^(who are you|what is your name|your name|what are you)[?! ]*$/,['I am Jarvis, your personal assistant and NEET study buddy.']]
+ ];
+ for(const [re,ans] of ST){if(re.test(t)){return say(ans[Math.floor(Math.random()*ans.length)])}}
  // anything else -> LLM
  await askAI(text);
 }
