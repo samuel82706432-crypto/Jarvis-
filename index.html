@@ -147,7 +147,11 @@ small.n{color:var(--m)}
     <div class="row"><button class="b" id="savemem">Save</button><button class="b g" id="openBuild">🛠 App builder</button></div>
   </div>
   <div class="card"><h3>BRAIN (UNLIMITED, NO CLAUDE)</h3>
-    <label class="s">On-device model (downloaded once, then works offline)</label>
+    <label class="s">⭐ Gemini brain (smartest) — get a free key at aistudio.google.com/apikey</label>
+    <input id="gkey" type="password" placeholder="Paste Gemini API key (starts with AIza…)" autocomplete="off">
+    <input id="gmodel" placeholder="model, e.g. gemini-2.5-flash" style="margin-top:6px">
+    <div class="row"><button class="b" id="gsave">Save &amp; test Gemini</button></div>
+    <label class="s">On-device model (downloaded once, then works offline, backup brain)</label>
     <select id="model">
       <option value="Llama-3.2-1B-Instruct-q4f16_1-MLC">Llama 3.2 1B — fast, phones</option>
       <option value="Qwen2.5-1.5B-Instruct-q4f16_1-MLC">Qwen 2.5 1.5B — better</option>
@@ -182,7 +186,7 @@ const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const KEY='jarvis_v1';
 function todayStr(d){return (d||new Date()).toLocaleDateString('en-CA')}
 const defaults={profile:{name:''},facts:[],weak:[],log:[],tasks:{},chat:[],start:todayStr(),
- settings:{examDate:'2027-05-02',lang:'en-IN',voiceOn:true,voiceName:'',pitch:1.25,rate:1.02,model:'Llama-3.2-1B-Instruct-q4f16_1-MLC',ollama:'',ollamaModel:'llama3.2'}};
+ settings:{examDate:'2027-05-02',lang:'en-IN',voiceOn:true,voiceName:'',gemini:'',geminiModel:'gemini-2.5-flash',pitch:1.25,rate:1.02,model:'Llama-3.2-1B-Instruct-q4f16_1-MLC',ollama:'',ollamaModel:'llama3.2'}};
 let db; try{db=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 db=Object.assign({},defaults,db||{}); db.settings=Object.assign({},defaults.settings,db.settings||{});
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){}};
@@ -275,13 +279,40 @@ Known facts about the user: ${db.facts.join('; ')||'none yet'}. Weak topics: ${d
 Days left for NEET 2027: ${dl}. Today's logged activity: ${todayLog}.
 For NEET questions, explain with NCERT-based clarity and give a quick memory trick when useful.`}
 
+function hasGemini(){return !!(db.settings.gemini&&db.settings.gemini.trim())}
+async function geminiChat(messages,max){
+ const key=db.settings.gemini.trim(),model=(db.settings.geminiModel||'gemini-2.5-flash').trim();
+ let sys='';const contents=[];
+ for(const m of messages){
+  if(m.role==='system'){sys+=m.content+'\n';continue}
+  const parts=[];
+  if(Array.isArray(m.content)){for(const c of m.content){
+   if(c.type==='text')parts.push({text:c.text});
+   else if(c.type==='image_url'){const mm=c.image_url.url.match(/^data:(.+?);base64,(.+)$/);if(mm)parts.push({inline_data:{mime_type:mm[1],data:mm[2]}})}}}
+  else parts.push({text:String(m.content)});
+  contents.push({role:m.role==='assistant'?'model':'user',parts})}
+ const body={contents,generationConfig:{maxOutputTokens:Math.max(max*3,2048),temperature:.7}};
+ if(sys)body.system_instruction={parts:[{text:sys}]};
+ const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(model)+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify(body)});
+ let j={};try{j=await r.json()}catch(e){}
+ if(!r.ok){const msg=(j.error&&j.error.message)||('HTTP '+r.status);
+  if(r.status===429||/quota|RESOURCE_EXHAUSTED/i.test(msg))throw new Error('Gemini free limit reached for now. Wait a minute (or until tomorrow), or load the offline brain as backup.');
+  if(r.status===400&&/API key/i.test(msg))throw new Error('Gemini key looks wrong. Re-paste it in Me → Gemini brain.');
+  if(r.status===404)throw new Error('Gemini model name not found. Try gemini-2.5-flash in Me → Gemini brain.');
+  throw new Error('Gemini: '+msg)}
+ const parts=(j.candidates&&j.candidates[0]&&j.candidates[0].content&&j.candidates[0].content.parts)||[];
+ const out=parts.map(p=>p.text||'').join('').trim();
+ if(!out)throw new Error('Gemini returned an empty answer. Please try again.');
+ return out}
 async function llm(messages,{max=512,onToken}={}){
+ if(hasGemini()){
+  try{const t=await geminiChat(messages,max);onToken&&onToken(t);return t}
+  catch(e){if(!engine&&!db.settings.ollama)throw e}}
  if(db.settings.ollama){
   const r=await fetch(db.settings.ollama.replace(/\/$/,'')+'/api/chat',{method:'POST',body:JSON.stringify({model:db.settings.ollamaModel||'llama3.2',messages,stream:false})});
   const j=await r.json();const t=j.message?.content||'';onToken&&onToken(t);return t}
  if(!engine){
-  if(!loadingBrain)loadBrain();
-  throw new Error('Brain is not loaded yet. Go to Memory tab → “Load offline brain” (one-time download), or set an Ollama URL. Meanwhile I can still open apps, track tasks and remember things.')}
+  throw new Error('No brain is connected yet. Go to Me tab → paste a free Gemini key (best), or “Load offline brain”, or set an Ollama URL. Meanwhile I can still open apps, track tasks and remember things.')}
  let s='';const r=await engine.chat.completions.create({messages,stream:true,temperature:.7,max_tokens:max});
  for await(const c of r){s+=c.choices[0]?.delta?.content||'';onToken&&onToken(s)}return s}
 
@@ -385,7 +416,7 @@ $('#logBtn').onclick=()=>{const v=$('#logInp').value.trim();if(!v)return;db.log.
 
 /* ---------- Memory / settings ---------- */
 function renderMem(){$('#pname').value=db.profile.name;$('#facts').value=db.facts.join('\n');$('#weak').value=db.weak.join(', ');
- $('#model').value=db.settings.model;$('#ollama').value=db.settings.ollama;$('#ollamaModel').value=db.settings.ollamaModel;$('#exam').value=db.settings.examDate;$('#lang').value=db.settings.lang;$('#hlang').value=db.settings.lang;$('#pitch').value=db.settings.pitch;$('#rate').value=db.settings.rate;loadVoices()}
+ $('#model').value=db.settings.model;$('#ollama').value=db.settings.ollama;$('#ollamaModel').value=db.settings.ollamaModel;$('#exam').value=db.settings.examDate;$('#lang').value=db.settings.lang;$('#hlang').value=db.settings.lang;$('#gkey').value=db.settings.gemini||'';$('#gmodel').value=db.settings.geminiModel||'gemini-2.5-flash';$('#pitch').value=db.settings.pitch;$('#rate').value=db.settings.rate;loadVoices()}
 $('#savemem').onclick=()=>{db.profile.name=$('#pname').value.trim();db.facts=$('#facts').value.split('\n').map(s=>s.trim()).filter(Boolean);db.weak=$('#weak').value.split(',').map(s=>s.trim()).filter(Boolean);save();say('Saved. I will remember this.')};
 $('#saveset').onclick=()=>{Object.assign(db.settings,{model:$('#model').value,ollama:$('#ollama').value.trim(),ollamaModel:$('#ollamaModel').value.trim(),examDate:$('#exam').value||db.settings.examDate,lang:$('#lang').value,voiceName:$('#voicesel').value});save();loadVoices();$('#hlang').value=db.settings.lang;say('Settings saved.')};
 $('#testv').onclick=()=>{db.settings.voiceName=$('#voicesel').value;db.settings.lang=$('#lang').value;speak('Hi, I am Jarvis, your personal assistant. Let us crack NEET together!')};
@@ -404,7 +435,7 @@ $('#ask-media').onclick=async()=>{
  if(!mediaURL){return alert('Upload a photo or video first')}
  const out=$('#mout');out.style.display='block';out.textContent='Looking…';
  try{const url=frameDataURL();const q=$('#mq').value.trim()||'Describe this and solve any question shown.';let content;
-  if(/vision/i.test(db.settings.model)&&engine&&!db.settings.ollama){content=[{type:'text',text:q},{type:'image_url',image_url:{url}}]}
+  if(hasGemini()||(/vision/i.test(db.settings.model)&&engine&&!db.settings.ollama)){content=[{type:'text',text:q},{type:'image_url',image_url:{url}}]}
   else{const txt=await ocr(url);setStatus('Ready');content=`The user shared a ${mediaType==='video'?'video frame':'photo'}. Text read from it by OCR:\n"""${txt||'(no text detected)'}"""\n\nUser request: ${q}\nIf OCR text is empty, say you can only read text offline and suggest loading the vision model in the Memory tab.`}
   const ans=await llm([{role:'system',content:sysPrompt()},{role:'user',content}],{onToken:t=>out.textContent=t});out.textContent=ans;speak(ans)}
  catch(e){out.textContent=e.message}};
@@ -423,7 +454,7 @@ $('#bdl').onclick=()=>{if(!lastHtml)return;const a=document.createElement('a');a
 /* ---------- Boot ---------- */
 db.chat.slice(-6).forEach(c=>addMsg(c.content,c.role==='user'?'u':'j'));
 const hour=new Date().getHours();
-addMsg(`${hour<12?'Good morning':hour<17?'Good afternoon':'Good evening'}${db.profile.name?' '+db.profile.name:''}! I'm Jarvis. ${daysLeft()} days to NEET 2027. Tap the mic and say “today's plan”. For free unlimited answers, open the Memory tab and load the offline brain once.`,'j');
+addMsg(`${hour<12?'Good morning':hour<17?'Good afternoon':'Good evening'}${db.profile.name?' '+db.profile.name:''}! I'm Jarvis. ${daysLeft()} days to NEET 2027. Tap the mic and say “today's plan”. For smart answers, open the Me tab and paste a free Gemini key, or load the offline brain.`,'j');
 if(!window.isSecureContext||location.protocol==='content:'||location.protocol==='file:'){addMsg('Heads up: this page was opened from a local file ('+location.protocol+'). The offline brain and microphone need the page to be hosted on https. Upload this file to Netlify Drop or GitHub Pages and open that link in Chrome.','j')}
 if(!db.profile.name)addMsg('Tell me your name: say “my name is …”','j');
 
@@ -439,6 +470,11 @@ $('#voiceChg').onclick=()=>{const l=ttsLang().slice(0,2),p=femalePref();
  const cur=list.findIndex(v=>v.name===(db.settings.voiceName||(pickVoice()||{}).name));const v=list[(cur+1)%list.length];
  db.settings.voiceName=v.name;save();$('#voicesel').value=v.name;setStatus('Voice: '+v.name);
  addMsg('Voice: '+v.name+' ('+v.lang+'). Tap 🎤 again for the next voice.','j');speak('Hi, this is my new voice. How do I sound?')};
+$('#gsave').onclick=async()=>{db.settings.gemini=$('#gkey').value.trim();db.settings.geminiModel=$('#gmodel').value.trim()||'gemini-2.5-flash';save();
+ if(!db.settings.gemini){return say('Gemini key removed. I will use the offline brain.')}
+ tab('talk');const el=addMsg('Testing Gemini…','j');
+ try{const t=await geminiChat([{role:'user',content:'Reply with exactly: Gemini brain connected.'}],64);el.textContent='✅ '+t;speak('Gemini brain connected. Ask me anything!')}
+ catch(e){el.textContent='❌ '+e.message}};
 $('#pitch').oninput=()=>{db.settings.pitch=+$('#pitch').value;save()};
 $('#rate').oninput=()=>{db.settings.rate=+$('#rate').value;save()};
 ['Open YouTube',"Today's plan",'Log 60 min physics','Build a to-do app','Explain photosynthesis','Days left for NEET'].forEach(q=>{const b=document.createElement('button');b.className='chip';b.textContent=q;b.onclick=()=>handle(q);$('#chips').appendChild(b)});
