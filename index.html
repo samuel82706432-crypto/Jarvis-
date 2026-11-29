@@ -151,6 +151,16 @@ small.n{color:var(--m)}
     <input id="gkey" type="password" placeholder="Paste Gemini API key (starts with AIza…)" autocomplete="off">
     <input id="gmodel" placeholder="model, e.g. gemini-2.5-flash" style="margin-top:6px">
     <div class="row"><button class="b" id="gsave">Save &amp; test Gemini</button></div>
+    <label class="s">⚡ Groq brain (free, Llama 70B, strong) — free key at console.groq.com/keys</label>
+    <input id="oakey" type="password" placeholder="Paste Groq key (starts with gsk_…)" autocomplete="off">
+    <input id="oabase" placeholder="base URL" style="margin-top:6px">
+    <input id="oamodel" placeholder="model, e.g. llama-3.3-70b-versatile" style="margin-top:6px">
+    <div class="row"><button class="b" id="oasave">Save &amp; test Groq</button></div>
+    <label class="s">🏆 Claude brain (best answers, pay-per-use) — key from console.anthropic.com</label>
+    <input id="ckey" type="password" placeholder="Paste Claude API key (sk-ant-…)" autocomplete="off">
+    <input id="cmodel" placeholder="model, e.g. claude-haiku-5-5" style="margin-top:6px">
+    <div class="row"><button class="b" id="csave">Save &amp; test Claude</button></div>
+    <small class="n">Order used: Claude → Gemini → Groq → your Ollama → offline brain. If one is out of limit, the next one answers automatically.</small>
     <label class="s">On-device model (downloaded once, then works offline, backup brain)</label>
     <select id="model">
       <option value="Llama-3.2-1B-Instruct-q4f16_1-MLC">Llama 3.2 1B — fast, phones</option>
@@ -186,7 +196,7 @@ const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const KEY='jarvis_v1';
 function todayStr(d){return (d||new Date()).toLocaleDateString('en-CA')}
 const defaults={profile:{name:''},facts:[],weak:[],log:[],tasks:{},chat:[],start:todayStr(),
- settings:{examDate:'2027-05-02',lang:'en-IN',voiceOn:true,voiceName:'',gemini:'',geminiModel:'gemini-2.5-flash',pitch:1.25,rate:1.02,model:'Llama-3.2-1B-Instruct-q4f16_1-MLC',ollama:'',ollamaModel:'llama3.2'}};
+ settings:{examDate:'2027-05-02',lang:'en-IN',voiceOn:true,voiceName:'',gemini:'',geminiModel:'gemini-2.5-flash',claude:'',claudeModel:'claude-haiku-5-5',oaKey:'',oaBase:'https://api.groq.com/openai/v1',oaModel:'llama-3.3-70b-versatile',pitch:1.25,rate:1.02,model:'Llama-3.2-1B-Instruct-q4f16_1-MLC',ollama:'',ollamaModel:'llama3.2'}};
 let db; try{db=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 db=Object.assign({},defaults,db||{}); db.settings=Object.assign({},defaults.settings,db.settings||{});
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){}};
@@ -214,8 +224,8 @@ function pickVoice(){if(db.settings.voiceName){const v=voices.find(v=>v.name===d
 if('speechSynthesis' in window){speechSynthesis.onvoiceschanged=loadVoices;loadVoices()}
 function speak(text){if(!db.settings.voiceOn||!('speechSynthesis' in window))return;
  speechSynthesis.cancel();
- const clean=text.replace(/```[\s\S]*?```/g,' code ').replace(/[*#`_>]/g,'').slice(0,600);
- const u=new SpeechSynthesisUtterance(clean);const v=pickVoice();if(v){u.voice=v;u.lang=v.lang}else u.lang=ttsLang();
+ const clean=text.replace(/```[\s\S]*?```/g,' code ').replace(/[*#`_>]/g,'').slice(0,2000);let cut=clean.slice(0,700);if(clean.length>700){const i=Math.max(cut.lastIndexOf('. '),cut.lastIndexOf('? '),cut.lastIndexOf('! '),cut.lastIndexOf('।'));cut=i>200?cut.slice(0,i+1):cut}
+ const u=new SpeechSynthesisUtterance(cut);const v=pickVoice();if(v){u.voice=v;u.lang=v.lang}else u.lang=ttsLang();
  u.pitch=db.settings.pitch||1.25;u.rate=db.settings.rate||1.02;
  u.onstart=()=>{speaking=true;$('#orb').classList.add('talk')};
  u.onend=u.onerror=()=>{speaking=false;$('#orb').classList.remove('talk');if(always)startRec()};
@@ -274,11 +284,52 @@ function langRule(){const l=db.settings.lang;
 function sysPrompt(){
  const dl=daysLeft();
  const todayLog=db.log.filter(l=>l.date===todayStr()).map(l=>l.text).join('; ')||'nothing yet';
- return `You are JARVIS, a warm, sweet, smart female personal AI assistant for ${db.profile.name||'the user'}, a NEET 2027 aspirant in India. Be concise (max 6 sentences unless asked for more), friendly, and encouraging. ${langRule()}
-Known facts about the user: ${db.facts.join('; ')||'none yet'}. Weak topics: ${db.weak.join(', ')||'none'}.
-Days left for NEET 2027: ${dl}. Today's logged activity: ${todayLog}.
-For NEET questions, explain with NCERT-based clarity and give a quick memory trick when useful.`}
+ return `You are JARVIS, a brilliant, warm personal AI assistant and NEET 2027 mentor for ${db.profile.name||'the user'} (India). Answer the way an expert tutor and the very best AI assistants do: accurate, clear, well organised and genuinely helpful.
+- Casual chat or simple questions: reply briefly and naturally.
+- Study or "explain" questions: explain step by step in depth using NCERT terms, add a worked example or memory trick, then end with 1-2 quick practice MCQs with answers when it helps.
+- Physics/chemistry/maths numericals: show every step and the final answer with units.
+- Never invent facts. If unsure, say so and suggest how to verify.
+- Use short paragraphs, bullet points and **bold** key terms. No filler.
+${langRule()}
+Known facts about the user: ${db.facts.join('; ')||'none yet'}. Weak topics: ${db.weak.join(', ')||'none'}. Days left for NEET 2027: ${dl}. Today's logged activity: ${todayLog}.`}
 
+function md(t){let h=String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+ h=h.replace(/```[a-z]*\n?([\s\S]*?)```/g,'<pre style="white-space:pre-wrap;background:#0b1426;padding:8px;border-radius:8px;overflow:auto">$1</pre>');
+ h=h.replace(/`([^`\n]+)`/g,'<code>$1</code>').replace(/\*\*([^*\n]+)\*\*/g,'<b>$1</b>').replace(/^#{1,4}\s*(.+)$/gm,'<b>$1</b>').replace(/^\s*[-*]\s+/gm,'• ');
+ return h}
+async function claudeChat(messages,max){
+ const key=db.settings.claude.trim(),model=(db.settings.claudeModel||'claude-haiku-5-5').trim();
+ let sys='';const msgs=[];
+ for(const m of messages){
+  if(m.role==='system'){sys+=m.content+'\n';continue}
+  let content;
+  if(Array.isArray(m.content)){content=[];for(const c of m.content){
+   if(c.type==='text')content.push({type:'text',text:c.text});
+   else if(c.type==='image_url'){const mm=c.image_url.url.match(/^data:(.+?);base64,(.+)$/);if(mm)content.push({type:'image',source:{type:'base64',media_type:mm[1],data:mm[2]}})}}}
+  else content=String(m.content);
+  const role=m.role==='assistant'?'assistant':'user';const last=msgs[msgs.length-1];
+  if(last&&last.role===role){const a=typeof last.content==='string'?[{type:'text',text:last.content}]:last.content;const b=typeof content==='string'?[{type:'text',text:content}]:content;last.content=a.concat(b)}
+  else msgs.push({role,content})}
+ while(msgs.length&&msgs[0].role!=='user')msgs.shift();
+ const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'content-type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},body:JSON.stringify({model,max_tokens:Math.max(max,1024),system:sys,messages:msgs})});
+ let j={};try{j=await r.json()}catch(e){}
+ if(!r.ok){const msg=(j.error&&j.error.message)||('HTTP '+r.status);
+  if(r.status===401)throw new Error('Claude key is wrong. Re-paste it in Me → Claude brain.');
+  if(/credit balance/i.test(msg))throw new Error('Claude credit is finished. Add credit at console.anthropic.com → Billing.');
+  if(r.status===429)throw new Error('Claude rate limit reached for a moment. Try again shortly.');
+  if(r.status===404)throw new Error('Claude model name not found. Check it in Me → Claude brain.');
+  throw new Error('Claude: '+msg)}
+ const out=(j.content||[]).map(c=>c.text||'').join('').trim();if(!out)throw new Error('Claude returned an empty answer.');return out}
+async function oaChat(messages,max){
+ const base=(db.settings.oaBase||'https://api.groq.com/openai/v1').trim().replace(/\/$/,'');
+ const msgs=messages.map(m=>({role:m.role,content:Array.isArray(m.content)?m.content.filter(c=>c.type==='text').map(c=>c.text).join('\n'):m.content}));
+ const r=await fetch(base+'/chat/completions',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+db.settings.oaKey.trim()},body:JSON.stringify({model:(db.settings.oaModel||'llama-3.3-70b-versatile').trim(),messages:msgs,max_tokens:Math.max(max,1024),temperature:.7})});
+ let j={};try{j=await r.json()}catch(e){}
+ if(!r.ok){const msg=(j.error&&j.error.message)||('HTTP '+r.status);
+  if(r.status===401)throw new Error('Groq key is wrong. Re-paste it in Me → Groq brain.');
+  if(r.status===429)throw new Error('The free Groq brain hit its limit for now. Try again in a minute.');
+  throw new Error('Groq: '+msg)}
+ const out=((j.choices&&j.choices[0]&&j.choices[0].message&&j.choices[0].message.content)||'').trim();if(!out)throw new Error('Groq returned an empty answer.');return out}
 function hasGemini(){return !!(db.settings.gemini&&db.settings.gemini.trim())}
 async function geminiChat(messages,max){
  const key=db.settings.gemini.trim(),model=(db.settings.geminiModel||'gemini-2.5-flash').trim();
@@ -305,21 +356,24 @@ async function geminiChat(messages,max){
  if(!out)throw new Error('Gemini returned an empty answer. Please try again.');
  return out}
 async function llm(messages,{max=512,onToken}={}){
- if(hasGemini()){
-  try{const t=await geminiChat(messages,max);onToken&&onToken(t);return t}
-  catch(e){if(!engine&&!db.settings.ollama)throw e}}
+ let firstErr=null;const chain=[];
+ if(db.settings.claude&&db.settings.claude.trim())chain.push(()=>claudeChat(messages,max));
+ if(hasGemini())chain.push(()=>geminiChat(messages,max));
+ if(db.settings.oaKey&&db.settings.oaKey.trim())chain.push(()=>oaChat(messages,max));
+ for(const f of chain){try{const t=await f();onToken&&onToken(t);return t}catch(e){firstErr=firstErr||e}}
+ if(chain.length&&!engine&&!db.settings.ollama)throw firstErr
  if(db.settings.ollama){
   const r=await fetch(db.settings.ollama.replace(/\/$/,'')+'/api/chat',{method:'POST',body:JSON.stringify({model:db.settings.ollamaModel||'llama3.2',messages,stream:false})});
   const j=await r.json();const t=j.message?.content||'';onToken&&onToken(t);return t}
  if(!engine){
-  throw new Error('No brain is connected yet. Go to Me tab → paste a free Gemini key (best), or “Load offline brain”, or set an Ollama URL. Meanwhile I can still open apps, track tasks and remember things.')}
+  throw firstErr||new Error('No brain is connected yet. Go to Me tab → paste a free Gemini key (best), or “Load offline brain”, or set an Ollama URL. Meanwhile I can still open apps, track tasks and remember things.')}
  let s='';const r=await engine.chat.completions.create({messages,stream:true,temperature:.7,max_tokens:max});
  for await(const c of r){s+=c.choices[0]?.delta?.content||'';onToken&&onToken(s)}return s}
 
 async function askAI(text,extra){
  const msgs=[{role:'system',content:sysPrompt()},...db.chat.slice(-8),{role:'user',content:extra||text}];
  const el=addMsg('…','j');
- try{const out=await llm(msgs,{onToken:t=>{el.textContent=t;scrollEnd()}});
+ try{const out=await llm(msgs,{max:1500,onToken:t=>{el.innerHTML=md(t);scrollEnd()}});
   db.chat.push({role:'user',content:text},{role:'assistant',content:out});db.chat=db.chat.slice(-20);save();speak(out);return out}
  catch(e){const w=await wiki(text);if(w){el.textContent=w+'\n\n(Quick answer from Wikipedia. Load the offline brain for full answers.)';speak(w)}else el.textContent=e.message;return''}}
 async function wiki(q){try{const s=q.replace(/^(what is|what are|who is|who was|explain|tell me about|define)\s+/i,'').replace(/[?.!]+$/,'');
@@ -416,7 +470,7 @@ $('#logBtn').onclick=()=>{const v=$('#logInp').value.trim();if(!v)return;db.log.
 
 /* ---------- Memory / settings ---------- */
 function renderMem(){$('#pname').value=db.profile.name;$('#facts').value=db.facts.join('\n');$('#weak').value=db.weak.join(', ');
- $('#model').value=db.settings.model;$('#ollama').value=db.settings.ollama;$('#ollamaModel').value=db.settings.ollamaModel;$('#exam').value=db.settings.examDate;$('#lang').value=db.settings.lang;$('#hlang').value=db.settings.lang;$('#gkey').value=db.settings.gemini||'';$('#gmodel').value=db.settings.geminiModel||'gemini-2.5-flash';$('#pitch').value=db.settings.pitch;$('#rate').value=db.settings.rate;loadVoices()}
+ $('#model').value=db.settings.model;$('#ollama').value=db.settings.ollama;$('#ollamaModel').value=db.settings.ollamaModel;$('#exam').value=db.settings.examDate;$('#lang').value=db.settings.lang;$('#hlang').value=db.settings.lang;$('#gkey').value=db.settings.gemini||'';$('#ckey').value=db.settings.claude||'';$('#cmodel').value=db.settings.claudeModel||'claude-haiku-5-5';$('#oakey').value=db.settings.oaKey||'';$('#oabase').value=db.settings.oaBase||'';$('#oamodel').value=db.settings.oaModel||'';$('#gmodel').value=db.settings.geminiModel||'gemini-2.5-flash';$('#pitch').value=db.settings.pitch;$('#rate').value=db.settings.rate;loadVoices()}
 $('#savemem').onclick=()=>{db.profile.name=$('#pname').value.trim();db.facts=$('#facts').value.split('\n').map(s=>s.trim()).filter(Boolean);db.weak=$('#weak').value.split(',').map(s=>s.trim()).filter(Boolean);save();say('Saved. I will remember this.')};
 $('#saveset').onclick=()=>{Object.assign(db.settings,{model:$('#model').value,ollama:$('#ollama').value.trim(),ollamaModel:$('#ollamaModel').value.trim(),examDate:$('#exam').value||db.settings.examDate,lang:$('#lang').value,voiceName:$('#voicesel').value});save();loadVoices();$('#hlang').value=db.settings.lang;say('Settings saved.')};
 $('#testv').onclick=()=>{db.settings.voiceName=$('#voicesel').value;db.settings.lang=$('#lang').value;speak('Hi, I am Jarvis, your personal assistant. Let us crack NEET together!')};
@@ -435,9 +489,9 @@ $('#ask-media').onclick=async()=>{
  if(!mediaURL){return alert('Upload a photo or video first')}
  const out=$('#mout');out.style.display='block';out.textContent='Looking…';
  try{const url=frameDataURL();const q=$('#mq').value.trim()||'Describe this and solve any question shown.';let content;
-  if(hasGemini()||(/vision/i.test(db.settings.model)&&engine&&!db.settings.ollama)){content=[{type:'text',text:q},{type:'image_url',image_url:{url}}]}
+  if((db.settings.claude&&db.settings.claude.trim())||hasGemini()||(/vision/i.test(db.settings.model)&&engine&&!db.settings.ollama)){content=[{type:'text',text:q},{type:'image_url',image_url:{url}}]}
   else{const txt=await ocr(url);setStatus('Ready');content=`The user shared a ${mediaType==='video'?'video frame':'photo'}. Text read from it by OCR:\n"""${txt||'(no text detected)'}"""\n\nUser request: ${q}\nIf OCR text is empty, say you can only read text offline and suggest loading the vision model in the Memory tab.`}
-  const ans=await llm([{role:'system',content:sysPrompt()},{role:'user',content}],{onToken:t=>out.textContent=t});out.textContent=ans;speak(ans)}
+  const ans=await llm([{role:'system',content:sysPrompt()},{role:'user',content}],{max:1500,onToken:t=>out.innerHTML=md(t)});out.innerHTML=md(ans);speak(ans)}
  catch(e){out.textContent=e.message}};
 
 /* ---------- Builder ---------- */
@@ -454,7 +508,7 @@ $('#bdl').onclick=()=>{if(!lastHtml)return;const a=document.createElement('a');a
 /* ---------- Boot ---------- */
 db.chat.slice(-6).forEach(c=>addMsg(c.content,c.role==='user'?'u':'j'));
 const hour=new Date().getHours();
-addMsg(`${hour<12?'Good morning':hour<17?'Good afternoon':'Good evening'}${db.profile.name?' '+db.profile.name:''}! I'm Jarvis. ${daysLeft()} days to NEET 2027. Tap the mic and say “today's plan”. For smart answers, open the Me tab and paste a free Gemini key, or load the offline brain.`,'j');
+addMsg(`${hour<12?'Good morning':hour<17?'Good afternoon':'Good evening'}${db.profile.name?' '+db.profile.name:''}! I'm Jarvis. ${daysLeft()} days to NEET 2027. Tap the mic and say “today's plan”. For smart answers, open the Me tab and paste a free Groq or Gemini key, or load the offline brain.`,'j');
 if(!window.isSecureContext||location.protocol==='content:'||location.protocol==='file:'){addMsg('Heads up: this page was opened from a local file ('+location.protocol+'). The offline brain and microphone need the page to be hosted on https. Upload this file to Netlify Drop or GitHub Pages and open that link in Chrome.','j')}
 if(!db.profile.name)addMsg('Tell me your name: say “my name is …”','j');
 
@@ -475,6 +529,9 @@ $('#gsave').onclick=async()=>{db.settings.gemini=$('#gkey').value.trim();db.sett
  tab('talk');const el=addMsg('Testing Gemini…','j');
  try{const t=await geminiChat([{role:'user',content:'Reply with exactly: Gemini brain connected.'}],64);el.textContent='✅ '+t;speak('Gemini brain connected. Ask me anything!')}
  catch(e){el.textContent='❌ '+e.message}};
+async function testBrain(fn,okMsg){tab('talk');const el=addMsg('Testing…','j');try{await fn([{role:'user',content:'Reply with exactly: connected.'}],64);el.textContent='✅ '+okMsg;speak(okMsg)}catch(e){el.textContent='❌ '+e.message}}
+$('#csave').onclick=()=>{db.settings.claude=$('#ckey').value.trim();db.settings.claudeModel=$('#cmodel').value.trim()||'claude-haiku-5-5';save();if(!db.settings.claude)return say('Claude key removed.');testBrain(claudeChat,'Claude brain connected.')};
+$('#oasave').onclick=()=>{db.settings.oaKey=$('#oakey').value.trim();db.settings.oaBase=$('#oabase').value.trim()||'https://api.groq.com/openai/v1';db.settings.oaModel=$('#oamodel').value.trim()||'llama-3.3-70b-versatile';save();if(!db.settings.oaKey)return say('Groq key removed.');testBrain(oaChat,'Groq brain connected.')};
 $('#pitch').oninput=()=>{db.settings.pitch=+$('#pitch').value;save()};
 $('#rate').oninput=()=>{db.settings.rate=+$('#rate').value;save()};
 ['Open YouTube',"Today's plan",'Log 60 min physics','Build a to-do app','Explain photosynthesis','Days left for NEET'].forEach(q=>{const b=document.createElement('button');b.className='chip';b.textContent=q;b.onclick=()=>handle(q);$('#chips').appendChild(b)});
