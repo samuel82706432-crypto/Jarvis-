@@ -80,7 +80,7 @@ small.n{color:var(--m)}
 <circle cx="50" cy="50" r="7" fill="#fffdea"/>
 </svg><div><h1>JARVIS</h1><div id="status">Ready</div></div></div>
   <div class="hr"><span id="hdays"></span>
-    <select id="hlang"><option value="en-IN">Hinglish</option><option value="en-US">English</option><option value="hi-IN">हिन्दी</option></select>
+    <select id="hlang"><option value="en-IN">Hinglish</option><option value="en-US">English</option><option value="tanglish">Tanglish</option><option value="hi-IN">हिन्दी</option></select>
     <button class="round" id="voiceBtn" title="Voice reply on/off">🔊</button></div>
 </header>
 
@@ -91,10 +91,11 @@ small.n{color:var(--m)}
   <div class="composer">
     <div id="chips">
       <button class="chip" id="liveBtn">🎧 Live talk: OFF</button>
+      <button class="chip" id="voiceChg">🎤 Change voice</button>
       <button class="chip" id="wakeBtn">Wake word: OFF</button>
     </div>
     <div class="inbar">
-      <button id="orb" title="Tap to speak">🎙</button>
+      <button id="orb" title="Tap once: Jarvis keeps listening until you tap again">🎙</button>
       <input id="inp" placeholder="Say or type a command…">
       <button id="send">➤</button>
     </div>
@@ -159,8 +160,10 @@ small.n{color:var(--m)}
     <input id="ollamaModel" placeholder="model name e.g. llama3.2" style="margin-top:6px">
     <label class="s">Exam date (NEET 2027 — edit when NTA announces)</label><input type="date" id="exam">
     <label class="s">Language for voice</label>
-    <select id="lang"><option value="en-IN">Hinglish / English (India)</option><option value="hi-IN">हिन्दी</option><option value="en-US">English (US)</option></select>
+    <select id="lang"><option value="en-IN">Hinglish / English (India)</option><option value="hi-IN">हिन्दी</option><option value="en-US">English (US)</option><option value="tanglish">Tanglish (Tamil + English)</option></select>
     <label class="s">Jarvis voice (female voices found on your device)</label><select id="voicesel"></select>
+    <label class="s">Voice pitch (higher = sweeter)</label><input type="range" id="pitch" min="0.8" max="1.8" step="0.05">
+    <label class="s">Voice speed</label><input type="range" id="rate" min="0.7" max="1.3" step="0.05">
     <div class="row"><button class="b" id="saveset">Save settings</button><button class="b g" id="testv">Test voice</button></div>
     <div class="row"><button class="b g" id="wipe">Erase all my data</button></div>
   </div>
@@ -179,7 +182,7 @@ const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const KEY='jarvis_v1';
 function todayStr(d){return (d||new Date()).toLocaleDateString('en-CA')}
 const defaults={profile:{name:''},facts:[],weak:[],log:[],tasks:{},chat:[],start:todayStr(),
- settings:{examDate:'2027-05-02',lang:'en-IN',voiceOn:true,voiceName:'',model:'Llama-3.2-1B-Instruct-q4f16_1-MLC',ollama:'',ollamaModel:'llama3.2'}};
+ settings:{examDate:'2027-05-02',lang:'en-IN',voiceOn:true,voiceName:'',pitch:1.25,rate:1.02,model:'Llama-3.2-1B-Instruct-q4f16_1-MLC',ollama:'',ollamaModel:'llama3.2'}};
 let db; try{db=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 db=Object.assign({},defaults,db||{}); db.settings=Object.assign({},defaults.settings,db.settings||{});
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){}};
@@ -197,19 +200,19 @@ function say(text,link){addMsg(text,'j',link);speak(text)}
 /* ---------- Voice out (sweet female) ---------- */
 let voices=[],speaking=false;
 function loadVoices(){voices=speechSynthesis.getVoices();const pref=femalePref();const sel=$('#voicesel');sel.innerHTML='';
- const list=voices.filter(v=>v.lang.toLowerCase().startsWith(db.settings.lang.slice(0,2))||/en/i.test(v.lang));
+ const list=voices.filter(v=>v.lang.toLowerCase().startsWith(ttsLang().slice(0,2))||/en/i.test(v.lang));
  list.forEach(v=>{const o=document.createElement('option');o.value=v.name;o.textContent=v.name+' ('+v.lang+')'+(pref.test(v.name)?' ♀':'');sel.appendChild(o)});
  sel.value=db.settings.voiceName||(pickVoice()||{}).name||''}
 function femalePref(){return /female|zira|samantha|heera|veena|neerja|swara|kalpana|aria|jenny|karen|tessa|moira|susan|hazel|fiona|victoria|google (uk english female|us english|हिन्दी)/i}
 function pickVoice(){if(db.settings.voiceName){const v=voices.find(v=>v.name===db.settings.voiceName);if(v)return v}
- const l=db.settings.lang.slice(0,2),p=femalePref();
+ const l=ttsLang().slice(0,2),p=femalePref();
  return voices.find(v=>v.lang.toLowerCase().startsWith(l)&&p.test(v.name))||voices.find(v=>p.test(v.name))||voices.find(v=>v.lang.toLowerCase().startsWith(l))||voices[0]}
 if('speechSynthesis' in window){speechSynthesis.onvoiceschanged=loadVoices;loadVoices()}
 function speak(text){if(!db.settings.voiceOn||!('speechSynthesis' in window))return;
  speechSynthesis.cancel();
  const clean=text.replace(/```[\s\S]*?```/g,' code ').replace(/[*#`_>]/g,'').slice(0,600);
- const u=new SpeechSynthesisUtterance(clean);const v=pickVoice();if(v){u.voice=v;u.lang=v.lang}else u.lang=db.settings.lang;
- u.pitch=1.25;u.rate=1.02;
+ const u=new SpeechSynthesisUtterance(clean);const v=pickVoice();if(v){u.voice=v;u.lang=v.lang}else u.lang=ttsLang();
+ u.pitch=db.settings.pitch||1.25;u.rate=db.settings.rate||1.02;
  u.onstart=()=>{speaking=true;$('#orb').classList.add('talk')};
  u.onend=u.onerror=()=>{speaking=false;$('#orb').classList.remove('talk');if(always)startRec()};
  try{rec&&rec.abort()}catch(e){}
@@ -217,26 +220,32 @@ function speak(text){if(!db.settings.voiceOn||!('speechSynthesis' in window))ret
 
 /* ---------- Voice in ---------- */
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-let rec=null,always=false,micOn=false,live=false;
+let rec=null,always=false,micOn=false,live=false,fails=0;
+function recLang(){return db.settings.lang==='tanglish'?'ta-IN':db.settings.lang}
+function ttsLang(){return db.settings.lang==='tanglish'?'en-IN':db.settings.lang}
 function startRec(wake){
  if(!SR){say('Voice recognition is not supported in this browser. Please use Chrome.');return}
  if(speaking)return;
  try{rec&&rec.abort()}catch(e){}
- rec=new SR();rec.lang=db.settings.lang;rec.interimResults=false;rec.continuous=false;
+ rec=new SR();rec.lang=recLang();rec.interimResults=false;rec.continuous=false;
  rec.onstart=()=>{micOn=true;$('#orb').classList.add('on');setStatus(live?'Live: just talk…':always?'Listening for “Jarvis”…':'Listening…')};
- rec.onresult=e=>{const t=e.results[0][0].transcript.trim();if(!t)return;
+ rec.onresult=e=>{fails=0;const t=e.results[0][0].transcript.trim();if(!t)return;
   if(always&&!wake&&!live){ if(!/jarvis|jar\s?vis|जार्विस|जारविस/i.test(t))return; }
   handle(t.replace(/(hey|ok|okay)?\s*(jarvis|jar\s?vis|जार्विस|जारविस)[,\s]*/i,'').trim()||t)};
- rec.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed'){always=false;live=false;updWake();updLive();setStatus('Mic permission blocked')}};
- rec.onend=()=>{micOn=false;$('#orb').classList.remove('on');setStatus('Ready');if(always&&!speaking)setTimeout(()=>startRec(),400)};
+ rec.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed'){always=false;live=false;updWake();updLive();$('#orb').classList.remove('on');setStatus('Mic permission blocked');addMsg('Microphone is blocked. Tap the 🔒 icon near the address, allow Microphone, then reload the page.','j')}
+  else if(e.error!=='no-speech'&&e.error!=='aborted'){fails++;if(fails>=4){always=false;live=false;updWake();updLive();$('#orb').classList.remove('on');setStatus('Ready');addMsg('Voice recognition keeps failing ('+e.error+'). Check your internet and use Chrome.','j')}}};
+ rec.onend=()=>{micOn=false;if(!live)$('#orb').classList.remove('on');setStatus(live?'Live: just talk…':'Ready');if(always&&!speaking)setTimeout(()=>startRec(),400)};
  try{rec.start()}catch(e){}}
-$('#orb').onclick=()=>{if(micOn){try{rec.abort()}catch(e){};always=false;live=false;updWake();updLive()}else{speechSynthesis.cancel();startRec(true)}};
+function setLive(on){live=on;always=on;fails=0;updWake();updLive();
+ if(on){tab('talk');db.settings.voiceOn=true;save();$('#voiceBtn').textContent='🔊';$('#orb').classList.add('on');
+  say(db.settings.lang==='tanglish'?'Seri, live mode on. Pesunga, naan kekkaren.':'Live mode on. Just talk to me, I am listening.');
+  if(!('speechSynthesis' in window))startRec(true)}
+ else{try{rec&&rec.abort()}catch(e){};speechSynthesis.cancel();$('#orb').classList.remove('on');setStatus('Ready')}}
+$('#orb').onclick=()=>setLive(!live);
 function updWake(){const w=always&&!live;$('#wakeBtn').textContent='Wake word: '+(w?'ON':'OFF');$('#wakeBtn').classList.toggle('act',w)}
 function updLive(){$('#liveBtn').textContent='🎧 Live talk: '+(live?'ON':'OFF');$('#liveBtn').classList.toggle('act',live)}
-$('#wakeBtn').onclick=()=>{live=false;always=!always;updWake();updLive();if(always){say('Wake word on. Say Jarvis, then your command.')}else{try{rec&&rec.abort()}catch(e){}}};
-$('#liveBtn').onclick=()=>{live=!live;always=live;updWake();updLive();
- if(live){tab('talk');db.settings.voiceOn=true;save();$('#voiceBtn').textContent='🔊';$('#voiceBtn').classList.add('act');say('Live mode on. Just talk to me, I am listening.')}
- else{try{rec&&rec.abort()}catch(e){};speechSynthesis.cancel();setStatus('Ready')}};
+$('#wakeBtn').onclick=()=>{if(live)setLive(false);live=false;always=!always;updWake();updLive();if(always){say('Wake word on. Say Jarvis, then your command.')}else{try{rec&&rec.abort()}catch(e){}}};
+$('#liveBtn').onclick=()=>setLive(!live);
 $('#voiceBtn').onclick=()=>{db.settings.voiceOn=!db.settings.voiceOn;save();$('#voiceBtn').textContent=(db.settings.voiceOn?'🔊':'🔇');$('#voiceBtn').classList.toggle('act',db.settings.voiceOn);if(!db.settings.voiceOn)speechSynthesis.cancel()};
 $('#voiceBtn').textContent=(db.settings.voiceOn?'🔊':'🔇');$('#voiceBtn').classList.toggle('act',db.settings.voiceOn);
 
@@ -254,10 +263,14 @@ async function loadBrain(){
  loadingBrain=false}
 $('#loadbrain').onclick=()=>{db.settings.model=$('#model').value;save();engine=null;tab('talk');loadBrain()};
 
+function langRule(){const l=db.settings.lang;
+ if(l==='tanglish')return "Reply in Tanglish: Tamil written in English letters mixed naturally with English words, like 'Seri, naan help panren. Physics la indha topic easy than, first formula-va purinjukkonga'. Never use Tamil script.";
+ if(l==='hi-IN')return "Reply in simple Hindi or Hinglish.";
+ return "Reply in English, or Hinglish if the user speaks Hinglish.";}
 function sysPrompt(){
  const dl=daysLeft();
  const todayLog=db.log.filter(l=>l.date===todayStr()).map(l=>l.text).join('; ')||'nothing yet';
- return `You are JARVIS, a warm, sweet, smart female personal AI assistant for ${db.profile.name||'the user'}, a NEET 2027 aspirant in India. Be concise (max 6 sentences unless asked for more), friendly, and encouraging. Reply in the user's language (English/Hindi/Hinglish).
+ return `You are JARVIS, a warm, sweet, smart female personal AI assistant for ${db.profile.name||'the user'}, a NEET 2027 aspirant in India. Be concise (max 6 sentences unless asked for more), friendly, and encouraging. ${langRule()}
 Known facts about the user: ${db.facts.join('; ')||'none yet'}. Weak topics: ${db.weak.join(', ')||'none'}.
 Days left for NEET 2027: ${dl}. Today's logged activity: ${todayLog}.
 For NEET questions, explain with NCERT-based clarity and give a quick memory trick when useful.`}
@@ -289,8 +302,13 @@ function openUrl(url,label){const w=window.open(url,'_blank');if(!w){say('Openin
 function hrsFrom(t){const m=t.match(/(\d+(?:\.\d+)?)\s*(hours?|hrs?|h|minutes?|mins?|m)\b/i);if(!m)return 0;const n=parseFloat(m[1]);return /^m/i.test(m[2])?n/60:n}
 function daysLeft(){return Math.ceil((new Date(db.settings.examDate+'T00:00:00')-new Date())/864e5)}
 
+const TA={'ஓபன்':'open','ஓப்பன்':'open','திற':'open','திறக்கவும்':'open','யூடியூப்':'youtube','வாட்ஸ்அப்':'whatsapp','வாட்சப்':'whatsapp','இன்ஸ்டாகிராம்':'instagram','கூகுள்':'google','கூகிள்':'google','ப்ளே':'play','சர்ச்':'search','தேடு':'search','இன்றைய திட்டம்':"today's plan",'ஹாய்':'hi','வணக்கம்':'hi','நிறுத்து':'stop'};
+function normTa(t){let o=t;for(const k in TA)o=o.split(k).join(TA[k]);
+ if(/\b(open|play|search)\b/i.test(o)){o=o.replace(/[\u0B80-\u0BFF]+/g,' ').replace(/\s+/g,' ').trim();const m=o.match(/^(.+?)\s+open$/i);if(m)o='open '+m[1]}
+ return o}
 async function handle(raw){
- const text=raw.trim();if(!text)return;addMsg(text,'u');const t=text.toLowerCase();let m;
+ const text=(db.settings.lang==='tanglish'?normTa(raw):raw).trim();if(!text)return;addMsg(text,'u');const t=text.toLowerCase();let m;
+ if(live&&/^(stop|stop listening|stop jarvis|bye|goodbye|that's all|band karo)\.?$/.test(t)){setLive(false);return say('Okay, live mode is off. Tap the mic whenever you need me.')}
  // open apps / sites
  if(m=t.match(/^(?:please\s+)?(?:open|launch|start|खोलो|खोल)\s+(.+)$/)){const name=m[1].replace(/^(the|my)\s+/,'').replace(/\s+(app|website|site|please)$/,'').trim();
   if(APPS[name])return openUrl(APPS[name],name);
@@ -367,7 +385,7 @@ $('#logBtn').onclick=()=>{const v=$('#logInp').value.trim();if(!v)return;db.log.
 
 /* ---------- Memory / settings ---------- */
 function renderMem(){$('#pname').value=db.profile.name;$('#facts').value=db.facts.join('\n');$('#weak').value=db.weak.join(', ');
- $('#model').value=db.settings.model;$('#ollama').value=db.settings.ollama;$('#ollamaModel').value=db.settings.ollamaModel;$('#exam').value=db.settings.examDate;$('#lang').value=db.settings.lang;$('#hlang').value=db.settings.lang;loadVoices()}
+ $('#model').value=db.settings.model;$('#ollama').value=db.settings.ollama;$('#ollamaModel').value=db.settings.ollamaModel;$('#exam').value=db.settings.examDate;$('#lang').value=db.settings.lang;$('#hlang').value=db.settings.lang;$('#pitch').value=db.settings.pitch;$('#rate').value=db.settings.rate;loadVoices()}
 $('#savemem').onclick=()=>{db.profile.name=$('#pname').value.trim();db.facts=$('#facts').value.split('\n').map(s=>s.trim()).filter(Boolean);db.weak=$('#weak').value.split(',').map(s=>s.trim()).filter(Boolean);save();say('Saved. I will remember this.')};
 $('#saveset').onclick=()=>{Object.assign(db.settings,{model:$('#model').value,ollama:$('#ollama').value.trim(),ollamaModel:$('#ollamaModel').value.trim(),examDate:$('#exam').value||db.settings.examDate,lang:$('#lang').value,voiceName:$('#voicesel').value});save();loadVoices();$('#hlang').value=db.settings.lang;say('Settings saved.')};
 $('#testv').onclick=()=>{db.settings.voiceName=$('#voicesel').value;db.settings.lang=$('#lang').value;speak('Hi, I am Jarvis, your personal assistant. Let us crack NEET together!')};
@@ -412,10 +430,19 @@ if(!db.profile.name)addMsg('Tell me your name: say “my name is …”','j');
 /* ---------- Header + quick chips ---------- */
 function refreshHdr(){$('#hdays').textContent=daysLeft()+' days to NEET'}
 refreshHdr();$('#hlang').value=db.settings.lang;
-$('#hlang').onchange=()=>{db.settings.lang=$('#hlang').value;save();$('#lang').value=db.settings.lang;loadVoices()};
+$('#hlang').onchange=()=>{db.settings.lang=$('#hlang').value;db.settings.voiceName='';save();$('#lang').value=db.settings.lang;loadVoices()};
 $('#openBuild').onclick=()=>tab('build');
+$('#voiceChg').onclick=()=>{const l=ttsLang().slice(0,2),p=femalePref();
+ let list=voices.filter(v=>v.lang.toLowerCase().startsWith(l)||/^en/i.test(v.lang));
+ list.sort((a,b)=>(p.test(b.name)?1:0)-(p.test(a.name)?1:0));
+ if(!list.length){return addMsg('No voices found on this device. Install more in Android Settings → Text-to-speech.','j')}
+ const cur=list.findIndex(v=>v.name===(db.settings.voiceName||(pickVoice()||{}).name));const v=list[(cur+1)%list.length];
+ db.settings.voiceName=v.name;save();$('#voicesel').value=v.name;setStatus('Voice: '+v.name);
+ addMsg('Voice: '+v.name+' ('+v.lang+'). Tap 🎤 again for the next voice.','j');speak('Hi, this is my new voice. How do I sound?')};
+$('#pitch').oninput=()=>{db.settings.pitch=+$('#pitch').value;save()};
+$('#rate').oninput=()=>{db.settings.rate=+$('#rate').value;save()};
 ['Open YouTube',"Today's plan",'Log 60 min physics','Build a to-do app','Explain photosynthesis','Days left for NEET'].forEach(q=>{const b=document.createElement('button');b.className='chip';b.textContent=q;b.onclick=()=>handle(q);$('#chips').appendChild(b)});
-updWake();updLive();scrollEnd();
+updWake();updLive();$('#pitch').value=db.settings.pitch;$('#rate').value=db.settings.rate;scrollEnd();
 </script>
 </body>
 </html>
