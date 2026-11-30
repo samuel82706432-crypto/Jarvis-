@@ -79,7 +79,7 @@ small.n{color:var(--m)}
 <g class="spinA" style="animation-duration:14s"><ellipse cx="50" cy="50" rx="41" ry="14" fill="none" stroke="#ff8a00" stroke-width="1.4" transform="rotate(35 50 50)" opacity=".8"/></g>
 <circle class="pulse" cx="50" cy="50" r="22" fill="url(#gCore)"/>
 <circle cx="50" cy="50" r="7" fill="#fffdea"/>
-</svg><div><h1>JARVIS <small style="font-size:10px;letter-spacing:0;color:#8aa6c8">v15</small></h1><div id="status">Ready</div></div></div>
+</svg><div><h1>JARVIS <small style="font-size:10px;letter-spacing:0;color:#8aa6c8">v16</small></h1><div id="status">Ready</div></div></div>
   <div class="hr"><span id="hdays"></span>
     <select id="hlang"><option value="en-IN">Hinglish</option><option value="en-US">English</option><option value="tanglish">Tanglish</option><option value="ta-IN">தமிழ் (Tamil)</option><option value="hi-IN">हिन्दी</option></select>
     <button class="round" id="voiceBtn" title="Voice reply on/off">🔊</button></div>
@@ -204,7 +204,7 @@ const defaults={profile:{name:''},facts:[],weak:[],log:[],tasks:{},chat:[],start
 let db; try{db=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 db=Object.assign({},defaults,db||{}); db.settings=Object.assign({},defaults.settings,db.settings||{});
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){}};
-const VER='v15';
+const VER='v16';
 if(db.ver!==VER){db.chat=[];db.ver=VER;if(/gpt-oss|qwen3|r1|reason/i.test(db.settings.oaModel||''))db.settings.oaModel='';save()}
 const setStatus=t=>$('#status').textContent=t;
 
@@ -220,19 +220,31 @@ function say(text,link){addMsg(text,'j',link);speak(text)}
 /* ---------- Voice out (sweet female) ---------- */
 let voices=[],speaking=false;
 function loadVoices(){voices=speechSynthesis.getVoices();const pref=femalePref();const sel=$('#voicesel');sel.innerHTML='';
- const list=voices.filter(v=>v.lang.toLowerCase().startsWith(ttsLang().slice(0,2))||/en/i.test(v.lang));
+ const list=voices.filter(v=>v.lang.toLowerCase().startsWith(ttsLang().slice(0,2)));
  list.forEach(v=>{const o=document.createElement('option');o.value=v.name;o.textContent=v.name+' ('+v.lang+')'+(pref.test(v.name)?' ♀':'');sel.appendChild(o)});
  sel.value=db.settings.voiceName||(pickVoice()||{}).name||''}
 function femalePref(){return /female|zira|samantha|heera|veena|neerja|swara|kalpana|aria|jenny|karen|tessa|moira|susan|hazel|fiona|victoria|google (uk english female|us english|हिन्दी)/i}
-function pickVoice(){if(db.settings.voiceName){const v=voices.find(v=>v.name===db.settings.voiceName);if(v)return v}
- const l=ttsLang().slice(0,2),p=femalePref();
- return voices.find(v=>v.lang.toLowerCase().startsWith(l)&&p.test(v.name))||voices.find(v=>p.test(v.name))||voices.find(v=>v.lang.toLowerCase().startsWith(l))||voices[0]}
+function pickVoice(){const l=ttsLang().slice(0,2),p=femalePref();
+ if(db.settings.voiceName){const v=voices.find(v=>v.name===db.settings.voiceName);if(v&&v.lang.toLowerCase().startsWith(l))return v}
+ const same=voices.filter(v=>v.lang.toLowerCase().startsWith(l));
+ if(l!=='en'&&!same.length)return null;
+ return same.find(v=>p.test(v.name))||same[0]||voices.find(v=>p.test(v.name))||voices[0]}
+function cleanForSpeech(t){return String(t)
+ .replace(/```[\s\S]*?```/g,' ')
+ .replace(/https?:\/\/\S+/g,' ')
+ .replace(/[\u{1F000}-\u{1FAFF}\u{2190}-\u{21FF}\u{2300}-\u{23FF}\u{2460}-\u{27BF}\u{2900}-\u{2BFF}\u{FE00}-\u{FE0F}\u{200D}\u{20E3}\u{E0020}-\u{E007F}]/gu,' ')
+ .replace(/\((model|Quick answer)[^)]*\)/gi,' ')
+ .replace(/[*#`_>~|•▶✅❌↩·]/g,' ')
+ .replace(/\s*\n+\s*/g,'. ').replace(/\.\s*\./g,'.').replace(/\s{2,}/g,' ').trim()}
 if('speechSynthesis' in window){speechSynthesis.onvoiceschanged=loadVoices;loadVoices()}
 function speak(text){if(!db.settings.voiceOn||!('speechSynthesis' in window))return;
  speechSynthesis.cancel();
- const clean=text.replace(/```[\s\S]*?```/g,' code ').replace(/[*#`_>]/g,'').slice(0,2000);let cut=clean.slice(0,700);if(clean.length>700){const i=Math.max(cut.lastIndexOf('. '),cut.lastIndexOf('? '),cut.lastIndexOf('! '),cut.lastIndexOf('।'));cut=i>200?cut.slice(0,i+1):cut}
- const u=new SpeechSynthesisUtterance(cut);const v=pickVoice();if(v){u.voice=v;u.lang=v.lang}else u.lang=ttsLang();
- u.pitch=db.settings.pitch||1.25;u.rate=db.settings.rate||1.02;
+ const clean=cleanForSpeech(text).slice(0,2000);if(!clean){if(always)startRec();return}
+ let cut=clean.slice(0,700);if(clean.length>700){const i=Math.max(cut.lastIndexOf('. '),cut.lastIndexOf('? '),cut.lastIndexOf('! '),cut.lastIndexOf('।'));cut=i>200?cut.slice(0,i+1):cut}
+ const v=pickVoice();const l=ttsLang().slice(0,2);
+ if(!v&&l!=='en'){if(!window._noVoiceWarned){window._noVoiceWarned=1;addMsg('No '+(l==='ta'?'Tamil':'matching')+' voice on this phone, so I will show text only (speaking it with an English voice sounds bad). Install it: Android Settings → Text-to-speech → Google Text-to-speech → Install voice data. Then reload Jarvis.','j')}if(always)startRec();return}
+ const u=new SpeechSynthesisUtterance(cut);if(v){u.voice=v;u.lang=v.lang}else u.lang=ttsLang();
+ if(l==='en'){u.pitch=db.settings.pitch||1.25;u.rate=db.settings.rate||1.02}else{u.pitch=Math.min(db.settings.pitch||1,1.05);u.rate=Math.min(db.settings.rate||1,0.95)}
  u.onstart=()=>{speaking=true;$('#orb').classList.add('talk')};
  u.onend=u.onerror=()=>{speaking=false;$('#orb').classList.remove('talk');if(always)startRec()};
  try{rec&&rec.abort()}catch(e){}
@@ -599,7 +611,7 @@ function tamilCheck(){if(db.settings.lang!=='ta-IN')return;
 $('#hlang').onchange=()=>{db.settings.lang=$('#hlang').value;db.settings.voiceName='';tamilCheck();save();$('#lang').value=db.settings.lang;loadVoices()};
 $('#openBuild').onclick=()=>tab('build');
 $('#voiceChg').onclick=()=>{const l=ttsLang().slice(0,2),p=femalePref();
- let list=voices.filter(v=>v.lang.toLowerCase().startsWith(l)||/^en/i.test(v.lang));
+ let list=voices.filter(v=>v.lang.toLowerCase().startsWith(l));
  list.sort((a,b)=>(p.test(b.name)?1:0)-(p.test(a.name)?1:0));
  if(!list.length){return addMsg('No voices found on this device. Install more in Android Settings → Text-to-speech.','j')}
  const cur=list.findIndex(v=>v.name===(db.settings.voiceName||(pickVoice()||{}).name));const v=list[(cur+1)%list.length];
