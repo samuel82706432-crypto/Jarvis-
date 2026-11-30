@@ -79,9 +79,9 @@ small.n{color:var(--m)}
 <g class="spinA" style="animation-duration:14s"><ellipse cx="50" cy="50" rx="41" ry="14" fill="none" stroke="#ff8a00" stroke-width="1.4" transform="rotate(35 50 50)" opacity=".8"/></g>
 <circle class="pulse" cx="50" cy="50" r="22" fill="url(#gCore)"/>
 <circle cx="50" cy="50" r="7" fill="#fffdea"/>
-</svg><div><h1>JARVIS <small style="font-size:10px;letter-spacing:0;color:#8aa6c8">v13</small></h1><div id="status">Ready</div></div></div>
+</svg><div><h1>JARVIS <small style="font-size:10px;letter-spacing:0;color:#8aa6c8">v14</small></h1><div id="status">Ready</div></div></div>
   <div class="hr"><span id="hdays"></span>
-    <select id="hlang"><option value="en-IN">Hinglish</option><option value="en-US">English</option><option value="tanglish">Tanglish</option><option value="hi-IN">हिन्दी</option></select>
+    <select id="hlang"><option value="en-IN">Hinglish</option><option value="en-US">English</option><option value="tanglish">Tanglish</option><option value="ta-IN">தமிழ் (Tamil)</option><option value="hi-IN">हिन्दी</option></select>
     <button class="round" id="voiceBtn" title="Voice reply on/off">🔊</button></div>
 </header>
 
@@ -178,7 +178,7 @@ small.n{color:var(--m)}
     <input id="ollamaModel" placeholder="model name e.g. llama3.2" style="margin-top:6px">
     <label class="s">Exam date (NEET 2027 — edit when NTA announces)</label><input type="date" id="exam">
     <label class="s">Language for voice</label>
-    <select id="lang"><option value="en-IN">Hinglish / English (India)</option><option value="hi-IN">हिन्दी</option><option value="en-US">English (US)</option><option value="tanglish">Tanglish (Tamil + English)</option></select>
+    <select id="lang"><option value="en-IN">Hinglish / English (India)</option><option value="hi-IN">हिन्दी</option><option value="en-US">English (US)</option><option value="tanglish">Tanglish (Tamil + English)</option><option value="ta-IN">தமிழ் (Tamil script)</option></select>
     <label class="s">Jarvis voice (female voices found on your device)</label><select id="voicesel"></select>
     <label class="s">Voice pitch (higher = sweeter)</label><input type="range" id="pitch" min="0.8" max="1.8" step="0.05">
     <label class="s">Voice speed</label><input type="range" id="rate" min="0.7" max="1.3" step="0.05">
@@ -204,7 +204,7 @@ const defaults={profile:{name:''},facts:[],weak:[],log:[],tasks:{},chat:[],start
 let db; try{db=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 db=Object.assign({},defaults,db||{}); db.settings=Object.assign({},defaults.settings,db.settings||{});
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){}};
-const VER='v13';
+const VER='v14';
 if(db.ver!==VER){db.chat=[];db.ver=VER;if(/gpt-oss|qwen3|r1|reason/i.test(db.settings.oaModel||''))db.settings.oaModel='';save()}
 const setStatus=t=>$('#status').textContent=t;
 
@@ -258,7 +258,7 @@ function startRec(wake){
  try{rec.start()}catch(e){}}
 function setLive(on){live=on;always=on;fails=0;updWake();updLive();
  if(on){tab('talk');db.settings.voiceOn=true;save();$('#voiceBtn').textContent='🔊';$('#orb').classList.add('on');
-  say(db.settings.lang==='tanglish'?'Seri, live mode on. Pesunga, naan kekkaren.':'Live mode on. Just talk to me, I am listening.');
+  say(db.settings.lang==='ta-IN'?'சரி, லைவ் மோட் ஆன். பேசுங்கள், நான் கேட்கிறேன்.':db.settings.lang==='tanglish'?'Seri, live mode on. Pesunga, naan kekkaren.':'Live mode on. Just talk to me, I am listening.');
   if(!('speechSynthesis' in window))startRec(true)}
  else{try{rec&&rec.abort()}catch(e){};speechSynthesis.cancel();$('#orb').classList.remove('on');setStatus('Ready')}}
 $('#orb').onclick=()=>setLive(!live);
@@ -284,6 +284,7 @@ async function loadBrain(){
 $('#loadbrain').onclick=()=>{db.settings.model=$('#model').value;save();engine=null;tab('talk');loadBrain()};
 
 function langRule(){const l=db.settings.lang;
+ if(l==='ta-IN')return "Reply in clear, natural spoken Tamil using Tamil script (தமிழ்). Keep standard technical terms like DNA, ATP, mole, NCERT in English letters in brackets after the Tamil word when helpful. For maths and chemical formulas use normal symbols.";
  if(l==='tanglish')return "Reply in Tanglish: Tamil written in English letters mixed naturally with English words, like 'Seri, naan help panren. Physics la indha topic easy than, first formula-va purinjukkonga'. Never use Tamil script.";
  if(l==='hi-IN')return "Reply in simple Hindi or Hinglish.";
  return "Reply in English, or Hinglish if the user speaks Hinglish.";}
@@ -414,7 +415,7 @@ async function llm(messages,{max=512,onToken,deep=false}={}){
  for await(const c of r){s+=c.choices[0]?.delta?.content||'';onToken&&onToken(s)}return s}
 
 const STUDY=/\b(neet|pyqs?|mcqs?|physics|chemistry|biology|botany|zoology|ncert|chapter|formula|derive|derivation|numericals?|organic|inorganic|mechanics|optics|genetics|photosynthesis|respiration|enzymes?|hormones?|electrostatics|magnetism|thermodynamics|kinematics|equilibrium|mole concept|bonding|periodic table|evolution|ecology|reproduction|biotechnology|nuclei|oscillations?|gravitation|rotational|kinetics|coordination|amines?|aldehydes?|ketones?|alcohols?|polymers?|biomolecules|cell cycle|mitosis|meiosis|dna|rna|neuron|nephron|circulation|digestion|excretion|locomotion|ecosystem|biodiversity|semiconductors?|capacitor|refraction|lens|wave optics|projectile|friction|work energy|electrochemistry|solutions|hydrocarbons|haloalkanes|redox|atomic structure|plant kingdom|animal kingdom|morphology|anatomy|inheritance|transcription|translation|photoperiodism|menstrual|fertilization|immunity)\b/i;
-function isDeep(t){return STUDY.test(t)||/^(deep|pyqs?|test me|quiz me|mcqs?)\b/i.test(t.trim())}
+function isDeep(t){return STUDY.test(t)||/(நீட்|இயற்பியல்|வேதியியல்|உயிரியல்|தாவரவியல்|விலங்கியல்|ஒளிச்சேர்க்கை|மரபணு|வெப்ப இயக்கவியல்|செல்|நொதி|ஹார்மோன்|விளக்கு|விளக்கம்)/.test(t)||/^(deep|pyqs?|test me|quiz me|mcqs?)\b/i.test(t.trim())}
 const DEEP=`
 DEEP NEET MODE. The user asked a study question. Answer like a top NEET faculty. Use these bold headings in this order:
 **1. Concept (in depth)** - build the idea step by step from NCERT basics, explain the WHY, include definitions, mechanisms, derivations or reaction logic.
@@ -446,12 +447,12 @@ function hrsFrom(t){const m=t.match(/(\d+(?:\.\d+)?)\s*(hours?|hrs?|h|minutes?|m
 function daysLeft(){return Math.ceil((new Date(db.settings.examDate+'T00:00:00')-new Date())/864e5)}
 
 let offerPlan=false;
-const TA={'ஓபன்':'open','ஓப்பன்':'open','திற':'open','திறக்கவும்':'open','யூடியூப்':'youtube','வாட்ஸ்அப்':'whatsapp','வாட்சப்':'whatsapp','இன்ஸ்டாகிராம்':'instagram','கூகுள்':'google','கூகிள்':'google','ப்ளே':'play','சர்ச்':'search','தேடு':'search','இன்றைய திட்டம்':"today's plan",'ஹாய்':'hi','வணக்கம்':'hi','நிறுத்து':'stop'};
+const TA={'ஓபன்':'open','ஓப்பன்':'open','திற':'open','திறக்கவும்':'open','யூடியூப்':'youtube','வாட்ஸ்அப்':'whatsapp','வாட்சப்':'whatsapp','இன்ஸ்டாகிராம்':'instagram','கூகுள்':'google','கூகிள்':'google','ப்ளே':'play','சர்ச்':'search','தேடு':'search','இன்றைய திட்டம்':"today's plan",'ஹாய்':'hi','வணக்கம்':'hi','நிறுத்து':'stop','வணக்கம்':'hi','இன்றைய பிளான்':"today's plan",'நீட்':'neet'};
 function normTa(t){let o=t;for(const k in TA)o=o.split(k).join(TA[k]);
  if(/\b(open|play|search)\b/i.test(o)){o=o.replace(/[\u0B80-\u0BFF]+/g,' ').replace(/\s+/g,' ').trim();const m=o.match(/^(.+?)\s+open$/i);if(m)o='open '+m[1]}
  return o}
 async function handle(raw){
- const text=(db.settings.lang==='tanglish'?normTa(raw):raw).trim();const wasOffer=offerPlan;offerPlan=false;if(!text)return;addMsg(text,'u');const t=text.toLowerCase();let m;
+ const text=(db.settings.lang==='tanglish'||db.settings.lang==='ta-IN'?normTa(raw):raw).trim();const wasOffer=offerPlan;offerPlan=false;if(!text)return;addMsg(text,'u');const t=text.toLowerCase();let m;
  if(live&&/^(stop|stop listening|stop jarvis|bye|goodbye|that's all|band karo)\.?$/.test(t)){setLive(false);return say('Okay, live mode is off. Tap the mic whenever you need me.')}
  if(/(which|what) (brain|ai|model)|brain (are )?(u|you) using|status of brain/.test(t)){const a=[];if(db.settings.claude)a.push('Claude ('+db.settings.claudeModel+')');if(db.settings.gemini)a.push('Gemini ('+db.settings.geminiModel+')');if(db.settings.oaKey)a.push('Groq ('+db.settings.oaModel+')');if(engine)a.push('offline brain');return say(a.length?'I try these brains in order: '+a.join(', then ')+'.':'No brain is connected yet. Add a key in the Me tab.')}
  if(m=text.match(/^(?:deep dive|deep|teach me|test me|quiz me|pyqs?)\s*[:\-]?\s*(.+)$/i)){const kind=/^test|^quiz/i.test(text)?'Give me a full test on':/^pyq/i.test(text)?'Give me NEET PYQs and practice questions (easy to hard) on':'Teach me in full NEET depth:';return askAI(text,kind+' '+m[1])}
@@ -486,6 +487,14 @@ async function handle(raw){
  if(/^(hello|hi|hey)\b/.test(t)||/good (morning|evening|afternoon)/.test(t)){offerPlan=true;const h=new Date().getHours();return say(`${h<12?'Good morning':h<17?'Good afternoon':'Good evening'}${db.profile.name?' '+db.profile.name:''}! You have ${daysLeft()} days to NEET. Shall I read today's plan?`)}
  if(wasOffer&&/^(yes|yeah|yep|sure|ok|okay|haan|ha|please do)\b/.test(t)){tab('neet');const p=genTasks();return say('Here is your plan for today. '+p.map((x,i)=>(i+1)+'. '+x.t).join(' '))}
 
+
+ const STT=[
+  [/^(நல்லது|நன்று|சூப்பர்|சரி|ஓகே|நன்றி|நல்லா இருக்கு|கூல்)[.! ]*$/,['மகிழ்ச்சி! 😊','சூப்பர்! அடுத்து என்ன?','எப்போதும் உதவ தயார்! 😊']],
+  [/^(எப்படி இருக்கிறாய்|எப்படி இருக்க|நலமா)[?! ]*$/,['நான் நன்றாக இருக்கிறேன்! உன் படிப்பு எப்படி போகிறது?']],
+  [/^(பை|குட் நைட்|போய் வருகிறேன்)[.! ]*$/,['பை! நன்றாக படி, நேரத்தில் தூங்கு. 🌙']],
+  [/^(உன் பெயர் என்ன|நீ யார்)[?! ]*$/,['நான் ஜார்விஸ், உன் தனிப்பட்ட உதவியாளர் மற்றும் நீட் படிப்பு தோழி.']]
+ ];
+ for(const [re,ans] of STT){if(re.test(t)){return say(ans[Math.floor(Math.random()*ans.length)])}}
  const ST=[
   [/^(i said |i say |just )?(good|gud|goods|very good|good job|well done|nice|great|cool|awesome|fine|ok+|okay|k|hmm+|wow|super|perfect|excellent|thanks?( you)?|thank u|thx|nandri|shukriya|theek hai|accha|achha|got it|understood|haan|yes|yeah|no|nope|bad|sad|tired|bored|hmm)[.!,? ]*$/,['Glad to hear that! 😊','Great! Let me know if you need anything.','Okay! I am right here.','Nice! What next?','Anytime! 😊']],
   [/^(how are you|how r u|how are u|kaise ho|eppadi irukka)[?! ]*$/,['I am doing great, thanks for asking! How is your study going?','All good here! Ready when you are.']],
@@ -542,7 +551,7 @@ $('#logBtn').onclick=()=>{const v=$('#logInp').value.trim();if(!v)return;db.log.
 function renderMem(){$('#pname').value=db.profile.name;$('#facts').value=db.facts.join('\n');$('#weak').value=db.weak.join(', ');
  $('#model').value=db.settings.model;$('#ollama').value=db.settings.ollama;$('#ollamaModel').value=db.settings.ollamaModel;$('#exam').value=db.settings.examDate;$('#lang').value=db.settings.lang;$('#hlang').value=db.settings.lang;$('#prefer').value=db.settings.prefer||'groq';$('#gkey').value=db.settings.gemini||'';$('#ckey').value=db.settings.claude||'';$('#cmodel').value=db.settings.claudeModel||'claude-haiku-5-5';$('#oakey').value=db.settings.oaKey||'';$('#oabase').value=db.settings.oaBase||'';$('#oamodel').value=db.settings.oaModel||'';$('#oadeep').value=db.settings.oaDeep||'';$('#gmodel').value=db.settings.geminiModel||'gemini-2.5-flash';$('#pitch').value=db.settings.pitch;$('#rate').value=db.settings.rate;loadVoices()}
 $('#savemem').onclick=()=>{db.profile.name=$('#pname').value.trim();db.facts=$('#facts').value.split('\n').map(s=>s.trim()).filter(Boolean);db.weak=$('#weak').value.split(',').map(s=>s.trim()).filter(Boolean);save();say('Saved. I will remember this.')};
-$('#saveset').onclick=()=>{Object.assign(db.settings,{model:$('#model').value,ollama:$('#ollama').value.trim(),ollamaModel:$('#ollamaModel').value.trim(),examDate:$('#exam').value||db.settings.examDate,lang:$('#lang').value,voiceName:$('#voicesel').value});save();loadVoices();$('#hlang').value=db.settings.lang;say('Settings saved.')};
+$('#saveset').onclick=()=>{Object.assign(db.settings,{model:$('#model').value,ollama:$('#ollama').value.trim(),ollamaModel:$('#ollamaModel').value.trim(),examDate:$('#exam').value||db.settings.examDate,lang:$('#lang').value,voiceName:$('#voicesel').value});save();loadVoices();tamilCheck();$('#hlang').value=db.settings.lang;say('Settings saved.')};
 $('#testv').onclick=()=>{db.settings.voiceName=$('#voicesel').value;db.settings.lang=$('#lang').value;speak('Hi, I am Jarvis, your personal assistant. Let us crack NEET together!')};
 $('#wipe').onclick=()=>{if(confirm('Erase ALL Jarvis data on this device?')){localStorage.removeItem(KEY);location.reload()}};
 
@@ -585,7 +594,9 @@ if(!db.profile.name)addMsg('Tell me your name: say “my name is …”','j');
 /* ---------- Header + quick chips ---------- */
 function refreshHdr(){$('#hdays').textContent=daysLeft()+' days to NEET'}
 refreshHdr();$('#hlang').value=db.settings.lang;
-$('#hlang').onchange=()=>{db.settings.lang=$('#hlang').value;db.settings.voiceName='';save();$('#lang').value=db.settings.lang;loadVoices()};
+function tamilCheck(){if(db.settings.lang!=='ta-IN')return;
+ if(!('speechSynthesis' in window)||!speechSynthesis.getVoices().some(v=>/^ta/i.test(v.lang)))addMsg('Tamil voice is not installed on this phone, so Jarvis may not speak Tamil aloud (the text still works). To add it: Android Settings → search "Text-to-speech" → Google Text-to-speech → Install voice data → Tamil. Then reload Jarvis.','j')}
+$('#hlang').onchange=()=>{db.settings.lang=$('#hlang').value;db.settings.voiceName='';tamilCheck();save();$('#lang').value=db.settings.lang;loadVoices()};
 $('#openBuild').onclick=()=>tab('build');
 $('#voiceChg').onclick=()=>{const l=ttsLang().slice(0,2),p=femalePref();
  let list=voices.filter(v=>v.lang.toLowerCase().startsWith(l)||/^en/i.test(v.lang));
