@@ -79,7 +79,7 @@ small.n{color:var(--m)}
 <g class="spinA" style="animation-duration:14s"><ellipse cx="50" cy="50" rx="41" ry="14" fill="none" stroke="#ff8a00" stroke-width="1.4" transform="rotate(35 50 50)" opacity=".8"/></g>
 <circle class="pulse" cx="50" cy="50" r="22" fill="url(#gCore)"/>
 <circle cx="50" cy="50" r="7" fill="#fffdea"/>
-</svg><div><h1>JARVIS <small style="font-size:10px;letter-spacing:0;color:#8aa6c8">v12</small></h1><div id="status">Ready</div></div></div>
+</svg><div><h1>JARVIS <small style="font-size:10px;letter-spacing:0;color:#8aa6c8">v13</small></h1><div id="status">Ready</div></div></div>
   <div class="hr"><span id="hdays"></span>
     <select id="hlang"><option value="en-IN">Hinglish</option><option value="en-US">English</option><option value="tanglish">Tanglish</option><option value="hi-IN">हिन्दी</option></select>
     <button class="round" id="voiceBtn" title="Voice reply on/off">🔊</button></div>
@@ -158,6 +158,7 @@ small.n{color:var(--m)}
     <input id="oakey" type="password" placeholder="Paste Groq key (starts with gsk_…)" autocomplete="off">
     <input id="oabase" placeholder="base URL" style="margin-top:6px">
     <input id="oamodel" placeholder="model, e.g. llama-3.3-70b-versatile" style="margin-top:6px">
+    <input id="oadeep" placeholder="Deep NEET model (blank = auto, best Llama 70B)" style="margin-top:6px">
     <div class="row"><button class="b" id="oasave">Save &amp; test Groq</button></div>
     <label class="s">🏆 Claude brain (best answers, pay-per-use) — key from console.anthropic.com</label>
     <input id="ckey" type="password" placeholder="Paste Claude API key (sk-ant-…)" autocomplete="off">
@@ -203,7 +204,7 @@ const defaults={profile:{name:''},facts:[],weak:[],log:[],tasks:{},chat:[],start
 let db; try{db=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 db=Object.assign({},defaults,db||{}); db.settings=Object.assign({},defaults.settings,db.settings||{});
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){}};
-const VER='v12';
+const VER='v13';
 if(db.ver!==VER){db.chat=[];db.ver=VER;if(/gpt-oss|qwen3|r1|reason/i.test(db.settings.oaModel||''))db.settings.oaModel='';save()}
 const setStatus=t=>$('#status').textContent=t;
 
@@ -326,27 +327,27 @@ async function claudeChat(messages,max){
   if(r.status===404)throw new Error('Claude model name not found. Check it in Me → Claude brain.');
   throw new Error('Claude: '+msg)}
  const out=(j.content||[]).map(c=>c.text||'').join('').trim();if(!out)throw new Error('Claude returned an empty answer.');return out}
-async function oaPick(){
+async function oaPick(deep){
  const base=(db.settings.oaBase||'https://api.groq.com/openai/v1').trim().replace(/\/$/,'');
  const r=await fetch(base+'/models',{headers:{'Authorization':'Bearer '+db.settings.oaKey.trim()}});
  const j=await r.json().catch(()=>({}));
  if(!r.ok)throw new Error('Groq: '+((j.error&&j.error.message)||('HTTP '+r.status)));
  const ids=(j.data||[]).map(x=>x.id).filter(id=>!/whisper|guard|tts|embed|playai|distil-whisper|orpheus|safeguard/i.test(id));
  const size=id=>{const m=id.match(/(\d+)b/i);return m?parseInt(m[1]):0};
- const score=id=>(/llama-3\.3-70b/.test(id)?1000:/llama-3\.1-8b-instant/.test(id)?900:/llama-3\.1-70b/.test(id)?850:/llama/.test(id)?500+size(id):/qwen|kimi|mixtral|gemma/.test(id)?300:0)-(/gpt-oss|r1|qwen3|reason|think|preview/.test(id)?400:0)
+ const score=id=>deep?((/llama-3\.3-70b/.test(id)?1000:/llama-3\.1-70b/.test(id)?950:/gpt-oss-120b/.test(id)?900:/llama-4|maverick|scout/.test(id)?850:/kimi|qwen3-32b|deepseek/.test(id)?800:/llama/.test(id)?300+size(id):/gpt-oss/.test(id)?250:0)):((/llama-3\.3-70b/.test(id)?1000:/llama-3\.1-8b-instant/.test(id)?900:/llama-3\.1-70b/.test(id)?850:/llama/.test(id)?500+size(id):/qwen|kimi|mixtral|gemma/.test(id)?300:0)-(/gpt-oss|r1|qwen3|reason|think|preview/.test(id)?400:0))
  ids.sort((a,b)=>score(b)-score(a));
  if(!ids.length)throw new Error('Your Groq key works but no chat model is available.');
  return ids[0]}
-async function oaChat(messages,max,retried,onToken){
+async function oaChat(messages,max,retried,onToken,deep){
  const base=(db.settings.oaBase||'https://api.groq.com/openai/v1').trim().replace(/\/$/,'');
  const msgs=messages.map(m=>({role:m.role,content:Array.isArray(m.content)?m.content.filter(c=>c.type==='text').map(c=>c.text).join('\n'):m.content}));
  const ctl=new AbortController();const to=setTimeout(()=>ctl.abort(),12000);let r;
- try{r=await fetch(base+'/chat/completions',{method:'POST',signal:ctl.signal,headers:{'Content-Type':'application/json','Authorization':'Bearer '+db.settings.oaKey.trim()},body:JSON.stringify({model:(db.settings.oaModel||'llama-3.3-70b-versatile').trim(),messages:msgs,max_tokens:Math.max(max,1024),temperature:.7,stream:true})})}
+ try{r=await fetch(base+'/chat/completions',{method:'POST',signal:ctl.signal,headers:{'Content-Type':'application/json','Authorization':'Bearer '+db.settings.oaKey.trim()},body:JSON.stringify({model:(deep?(db.settings.oaDeep||'llama-3.3-70b-versatile'):(db.settings.oaModel||'llama-3.3-70b-versatile')).trim(),messages:msgs,max_tokens:Math.max(max,1024),temperature:.7,stream:true})})}
  catch(e){clearTimeout(to);throw new Error('Groq is slow or offline right now.')}
  clearTimeout(to);
  if(!r.ok){let j={};try{j=await r.json()}catch(e){}const msg=(j.error&&j.error.message)||('HTTP '+r.status);
   if(r.status===401)throw new Error('Groq key is wrong. Re-paste it in Me → Groq brain.');
-  if((r.status===404||r.status===400||/model/i.test(msg)&&/not exist|access|decommission|not found/i.test(msg))&&!retried){const nm=await oaPick();db.settings.oaModel=nm;save();try{$('#oamodel').value=nm}catch(e){}return oaChat(messages,max,true,onToken)}
+  if((r.status===404||r.status===400||/model/i.test(msg)&&/not exist|access|decommission|not found/i.test(msg))&&!retried){const nm=await oaPick(deep);if(deep)db.settings.oaDeep=nm;else db.settings.oaModel=nm;save();try{$(deep?'#oadeep':'#oamodel').value=nm}catch(e){}return oaChat(messages,max,true,onToken,deep)}
   if(r.status===429)throw new Error('The free Groq brain hit its limit for now. Try again in a minute.');
   throw new Error('Groq: '+msg)}
  const rd=r.body.getReader(),dec=new TextDecoder();let buf='',out='';
@@ -396,10 +397,10 @@ async function geminiChat(messages,max,retried,modelOverride){
  const out=parts.map(p=>p.text||'').join('').trim();
  if(!out)throw new Error('Gemini returned an empty answer. Please try again.');
  return out}
-async function llm(messages,{max=512,onToken}={}){
+async function llm(messages,{max=512,onToken,deep=false}={}){
  let firstErr=null;const chain=[];
  const hasC=!!(db.settings.claude&&db.settings.claude.trim()),hasO=!!(db.settings.oaKey&&db.settings.oaKey.trim());
- const C=()=>claudeChat(messages,max),G=()=>geminiChat(messages,max),O=()=>oaChat(messages,max,false,onToken);
+ const C=()=>claudeChat(messages,max),G=()=>geminiChat(messages,max),O=()=>oaChat(messages,max,false,onToken,deep);
  if(db.settings.prefer==='best'){hasC&&chain.push(C);hasGemini()&&chain.push(G);hasO&&chain.push(O)}
  else{hasO&&chain.push(O);hasGemini()&&chain.push(G);hasC&&chain.push(C)}
  for(const f of chain){try{const t=await f();onToken&&onToken(t);return t}catch(e){firstErr=firstErr||e}}
@@ -412,13 +413,26 @@ async function llm(messages,{max=512,onToken}={}){
  let s='';const r=await engine.chat.completions.create({messages,stream:true,temperature:.7,max_tokens:max});
  for await(const c of r){s+=c.choices[0]?.delta?.content||'';onToken&&onToken(s)}return s}
 
+const STUDY=/\b(neet|pyqs?|mcqs?|physics|chemistry|biology|botany|zoology|ncert|chapter|formula|derive|derivation|numericals?|organic|inorganic|mechanics|optics|genetics|photosynthesis|respiration|enzymes?|hormones?|electrostatics|magnetism|thermodynamics|kinematics|equilibrium|mole concept|bonding|periodic table|evolution|ecology|reproduction|biotechnology|nuclei|oscillations?|gravitation|rotational|kinetics|coordination|amines?|aldehydes?|ketones?|alcohols?|polymers?|biomolecules|cell cycle|mitosis|meiosis|dna|rna|neuron|nephron|circulation|digestion|excretion|locomotion|ecosystem|biodiversity|semiconductors?|capacitor|refraction|lens|wave optics|projectile|friction|work energy|electrochemistry|solutions|hydrocarbons|haloalkanes|redox|atomic structure|plant kingdom|animal kingdom|morphology|anatomy|inheritance|transcription|translation|photoperiodism|menstrual|fertilization|immunity)\b/i;
+function isDeep(t){return STUDY.test(t)||/^(deep|pyqs?|test me|quiz me|mcqs?)\b/i.test(t.trim())}
+const DEEP=`
+DEEP NEET MODE. The user asked a study question. Answer like a top NEET faculty. Use these bold headings in this order:
+**1. Concept (in depth)** - build the idea step by step from NCERT basics, explain the WHY, include definitions, mechanisms, derivations or reaction logic.
+**2. Key points, formulas and memory tricks** - bullet list, exact formulas with units, mnemonics, diagram descriptions.
+**3. Common traps and NEET favourites** - what students get wrong, exceptions, frequently asked lines.
+**4. Previous-year questions** - 3 NEET PYQs on this topic with correct answer and explanation. Write the year ONLY if you are certain; otherwise label it "PYQ-style". Never invent a year or claim a question is from a specific paper unless sure.
+**5. Practice ladder** - 3 Easy, 3 Medium, 3 Hard MCQs, each with options A to D.
+**6. Answer key** - correct option with a short explanation for every question.
+**7. 5-line revision summary**
+If the user asks only for something specific (only PYQs, only a test, a quick answer, a single doubt), give just that and skip the rest. Be accurate; if unsure of a fact, say so.`;
 async function askAI(text,extra){
- const short=text.trim().split(/\s+/).length<=3&&!/\?|^(what|who|why|how|when|where|explain|define|solve|tell|give|write|make|build|create|calculate)\b/i.test(text.trim());
+ const deep=isDeep(text);
+ const short=!deep&&text.trim().split(/\s+/).length<=3&&!/\?|^(what|who|why|how|when|where|explain|define|solve|tell|give|write|make|build|create|calculate)\b/i.test(text.trim());
  const guard=short?'\n\nIMPORTANT: The user sent only a short casual remark. Reply with ONE short friendly sentence (under 15 words). Do NOT define words, explain, teach or list anything.':'';
- const msgs=[{role:'system',content:sysPrompt()+guard},...(short?[]:db.chat.slice(-8)),{role:'user',content:extra||text}];
+ const msgs=[{role:'system',content:sysPrompt()+guard+(deep?DEEP:'')},...(short?[]:db.chat.slice(-8)),{role:'user',content:extra||text}];
  const el=addMsg('…','j');
- try{const out=await llm(msgs,{max:short?120:1500,onToken:t=>{el.innerHTML=md(t);scrollEnd()}});
-  db.chat.push({role:'user',content:text},{role:'assistant',content:out});db.chat=db.chat.slice(-20);save();speak(out);return out}
+ try{const out=await llm(msgs,{deep,max:short?120:(deep?3500:1500),onToken:t=>{el.innerHTML=md(t);scrollEnd()}});
+  db.chat.push({role:'user',content:text},{role:'assistant',content:deep?out.slice(0,700):out});db.chat=db.chat.slice(-20);save();speak(out);return out}
  catch(e){const w=/^(what|who|why|how|when|where|explain|define|describe|tell me about|meaning of)\b/i.test(text)&&text.split(/\s+/).length>=3?await wiki(text):'';if(w){el.textContent=w+'\n\n(Quick answer from Wikipedia. Load the offline brain for full answers.)';speak(w)}else el.textContent=e.message;return''}}
 async function wiki(q){try{const s=q.replace(/^(what is|what are|who is|who was|explain|tell me about|define)\s+/i,'').replace(/[?.!]+$/,'');
  const r=await fetch('https://en.wikipedia.org/w/api.php?action=query&list=search&srlimit=1&format=json&origin=*&srsearch='+encodeURIComponent(s));const j=await r.json();const ti=j.query.search[0]&&j.query.search[0].title;if(!ti)return'';
@@ -440,6 +454,7 @@ async function handle(raw){
  const text=(db.settings.lang==='tanglish'?normTa(raw):raw).trim();const wasOffer=offerPlan;offerPlan=false;if(!text)return;addMsg(text,'u');const t=text.toLowerCase();let m;
  if(live&&/^(stop|stop listening|stop jarvis|bye|goodbye|that's all|band karo)\.?$/.test(t)){setLive(false);return say('Okay, live mode is off. Tap the mic whenever you need me.')}
  if(/(which|what) (brain|ai|model)|brain (are )?(u|you) using|status of brain/.test(t)){const a=[];if(db.settings.claude)a.push('Claude ('+db.settings.claudeModel+')');if(db.settings.gemini)a.push('Gemini ('+db.settings.geminiModel+')');if(db.settings.oaKey)a.push('Groq ('+db.settings.oaModel+')');if(engine)a.push('offline brain');return say(a.length?'I try these brains in order: '+a.join(', then ')+'.':'No brain is connected yet. Add a key in the Me tab.')}
+ if(m=text.match(/^(?:deep dive|deep|teach me|test me|quiz me|pyqs?)\s*[:\-]?\s*(.+)$/i)){const kind=/^test|^quiz/i.test(text)?'Give me a full test on':/^pyq/i.test(text)?'Give me NEET PYQs and practice questions (easy to hard) on':'Teach me in full NEET depth:';return askAI(text,kind+' '+m[1])}
  // open apps / sites
  if(m=t.match(/^(?:please\s+)?(?:open|launch|start|खोलो|खोल)\s+(.+)$/)){const name=m[1].replace(/^(the|my)\s+/,'').replace(/\s+(app|website|site|please)$/,'').trim();
   if(APPS[name])return openUrl(APPS[name],name);
@@ -525,7 +540,7 @@ $('#logBtn').onclick=()=>{const v=$('#logInp').value.trim();if(!v)return;db.log.
 
 /* ---------- Memory / settings ---------- */
 function renderMem(){$('#pname').value=db.profile.name;$('#facts').value=db.facts.join('\n');$('#weak').value=db.weak.join(', ');
- $('#model').value=db.settings.model;$('#ollama').value=db.settings.ollama;$('#ollamaModel').value=db.settings.ollamaModel;$('#exam').value=db.settings.examDate;$('#lang').value=db.settings.lang;$('#hlang').value=db.settings.lang;$('#prefer').value=db.settings.prefer||'groq';$('#gkey').value=db.settings.gemini||'';$('#ckey').value=db.settings.claude||'';$('#cmodel').value=db.settings.claudeModel||'claude-haiku-5-5';$('#oakey').value=db.settings.oaKey||'';$('#oabase').value=db.settings.oaBase||'';$('#oamodel').value=db.settings.oaModel||'';$('#gmodel').value=db.settings.geminiModel||'gemini-2.5-flash';$('#pitch').value=db.settings.pitch;$('#rate').value=db.settings.rate;loadVoices()}
+ $('#model').value=db.settings.model;$('#ollama').value=db.settings.ollama;$('#ollamaModel').value=db.settings.ollamaModel;$('#exam').value=db.settings.examDate;$('#lang').value=db.settings.lang;$('#hlang').value=db.settings.lang;$('#prefer').value=db.settings.prefer||'groq';$('#gkey').value=db.settings.gemini||'';$('#ckey').value=db.settings.claude||'';$('#cmodel').value=db.settings.claudeModel||'claude-haiku-5-5';$('#oakey').value=db.settings.oaKey||'';$('#oabase').value=db.settings.oaBase||'';$('#oamodel').value=db.settings.oaModel||'';$('#oadeep').value=db.settings.oaDeep||'';$('#gmodel').value=db.settings.geminiModel||'gemini-2.5-flash';$('#pitch').value=db.settings.pitch;$('#rate').value=db.settings.rate;loadVoices()}
 $('#savemem').onclick=()=>{db.profile.name=$('#pname').value.trim();db.facts=$('#facts').value.split('\n').map(s=>s.trim()).filter(Boolean);db.weak=$('#weak').value.split(',').map(s=>s.trim()).filter(Boolean);save();say('Saved. I will remember this.')};
 $('#saveset').onclick=()=>{Object.assign(db.settings,{model:$('#model').value,ollama:$('#ollama').value.trim(),ollamaModel:$('#ollamaModel').value.trim(),examDate:$('#exam').value||db.settings.examDate,lang:$('#lang').value,voiceName:$('#voicesel').value});save();loadVoices();$('#hlang').value=db.settings.lang;say('Settings saved.')};
 $('#testv').onclick=()=>{db.settings.voiceName=$('#voicesel').value;db.settings.lang=$('#lang').value;speak('Hi, I am Jarvis, your personal assistant. Let us crack NEET together!')};
@@ -586,11 +601,11 @@ $('#gsave').onclick=async()=>{db.settings.gemini=$('#gkey').value.trim();db.sett
  catch(e){el.textContent='❌ '+e.message}};
 async function testBrain(fn,okMsg){tab('talk');const el=addMsg('Testing…','j');try{await fn([{role:'user',content:'Reply with exactly: connected.'}],64);el.textContent='✅ '+okMsg+' (model: '+(db.settings.oaModel||'')+')';speak(okMsg)}catch(e){el.textContent='❌ '+e.message}}
 $('#csave').onclick=()=>{db.settings.claude=$('#ckey').value.trim();db.settings.claudeModel=$('#cmodel').value.trim()||'claude-haiku-5-5';save();if(!db.settings.claude)return say('Claude key removed.');testBrain(claudeChat,'Claude brain connected.')};
-$('#oasave').onclick=()=>{db.settings.oaKey=$('#oakey').value.trim();db.settings.oaBase=$('#oabase').value.trim()||'https://api.groq.com/openai/v1';db.settings.oaModel=$('#oamodel').value.trim()||'llama-3.3-70b-versatile';save();if(!db.settings.oaKey)return say('Groq key removed.');testBrain(oaChat,'Groq brain connected.')};
+$('#oasave').onclick=()=>{db.settings.oaKey=$('#oakey').value.trim();db.settings.oaBase=$('#oabase').value.trim()||'https://api.groq.com/openai/v1';db.settings.oaModel=$('#oamodel').value.trim()||'llama-3.3-70b-versatile';db.settings.oaDeep=$('#oadeep').value.trim();save();if(!db.settings.oaKey)return say('Groq key removed.');testBrain(oaChat,'Groq brain connected.')};
 $('#prefer').onchange=()=>{db.settings.prefer=$('#prefer').value;save()};
 $('#pitch').oninput=()=>{db.settings.pitch=+$('#pitch').value;save()};
 $('#rate').oninput=()=>{db.settings.rate=+$('#rate').value;save()};
-['Open YouTube',"Today's plan",'Log 60 min physics','Build a to-do app','Explain photosynthesis','Days left for NEET'].forEach(q=>{const b=document.createElement('button');b.className='chip';b.textContent=q;b.onclick=()=>handle(q);$('#chips').appendChild(b)});
+['Deep dive: Genetics','Test me: Thermodynamics','PYQs: Photosynthesis','Open YouTube',"Today's plan",'Log 60 min physics','Build a to-do app','Explain photosynthesis','Days left for NEET'].forEach(q=>{const b=document.createElement('button');b.className='chip';b.textContent=q;b.onclick=()=>handle(q);$('#chips').appendChild(b)});
 updWake();updLive();$('#pitch').value=db.settings.pitch;$('#rate').value=db.settings.rate;scrollEnd();
 </script>
 </body>
