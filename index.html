@@ -79,7 +79,7 @@ small.n{color:var(--m)}
 <g class="spinA" style="animation-duration:14s"><ellipse cx="50" cy="50" rx="41" ry="14" fill="none" stroke="#ff8a00" stroke-width="1.4" transform="rotate(35 50 50)" opacity=".8"/></g>
 <circle class="pulse" cx="50" cy="50" r="22" fill="url(#gCore)"/>
 <circle cx="50" cy="50" r="7" fill="#fffdea"/>
-</svg><div><h1>JARVIS <small style="font-size:10px;letter-spacing:0;color:#8aa6c8">v14</small></h1><div id="status">Ready</div></div></div>
+</svg><div><h1>JARVIS <small style="font-size:10px;letter-spacing:0;color:#8aa6c8">v15</small></h1><div id="status">Ready</div></div></div>
   <div class="hr"><span id="hdays"></span>
     <select id="hlang"><option value="en-IN">Hinglish</option><option value="en-US">English</option><option value="tanglish">Tanglish</option><option value="ta-IN">தமிழ் (Tamil)</option><option value="hi-IN">हिन्दी</option></select>
     <button class="round" id="voiceBtn" title="Voice reply on/off">🔊</button></div>
@@ -204,7 +204,7 @@ const defaults={profile:{name:''},facts:[],weak:[],log:[],tasks:{},chat:[],start
 let db; try{db=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 db=Object.assign({},defaults,db||{}); db.settings=Object.assign({},defaults.settings,db.settings||{});
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){}};
-const VER='v14';
+const VER='v15';
 if(db.ver!==VER){db.chat=[];db.ver=VER;if(/gpt-oss|qwen3|r1|reason/i.test(db.settings.oaModel||''))db.settings.oaModel='';save()}
 const setStatus=t=>$('#status').textContent=t;
 
@@ -618,6 +618,15 @@ $('#pitch').oninput=()=>{db.settings.pitch=+$('#pitch').value;save()};
 $('#rate').oninput=()=>{db.settings.rate=+$('#rate').value;save()};
 ['Deep dive: Genetics','Test me: Thermodynamics','PYQs: Photosynthesis','Open YouTube',"Today's plan",'Log 60 min physics','Build a to-do app','Explain photosynthesis','Days left for NEET'].forEach(q=>{const b=document.createElement('button');b.className='chip';b.textContent=q;b.onclick=()=>handle(q);$('#chips').appendChild(b)});
 updWake();updLive();$('#pitch').value=db.settings.pitch;$('#rate').value=db.settings.rate;scrollEnd();
+
+/* ---------- Auto-update: always load the newest version ---------- */
+(function(){try{
+ fetch(location.pathname+'?_='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{
+  const m=t.match(/const VER='(v\d+)'/);
+  if(m&&m[1]!==VER&&!sessionStorage.getItem('jv_reload_'+m[1])){sessionStorage.setItem('jv_reload_'+m[1],'1');
+   const note=document.createElement('div');note.textContent='Updating Jarvis to '+m[1]+'…';note.style.cssText='position:fixed;top:0;left:0;right:0;background:#18a9f0;color:#02121f;text-align:center;padding:8px;z-index:99;font-weight:700';document.body.appendChild(note);
+   setTimeout(()=>location.replace(location.pathname+'?v='+m[1]+'&t='+Date.now()),600)}
+ }).catch(()=>{})}catch(e){}})();
 </script>
 </body>
 </html>
