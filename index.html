@@ -79,7 +79,7 @@ small.n{color:var(--m)}
 <g class="spinA" style="animation-duration:14s"><ellipse cx="50" cy="50" rx="41" ry="14" fill="none" stroke="#ff8a00" stroke-width="1.4" transform="rotate(35 50 50)" opacity=".8"/></g>
 <circle class="pulse" cx="50" cy="50" r="22" fill="url(#gCore)"/>
 <circle cx="50" cy="50" r="7" fill="#fffdea"/>
-</svg><div><h1>JARVIS <small style="font-size:10px;letter-spacing:0;color:#8aa6c8">v9</small></h1><div id="status">Ready</div></div></div>
+</svg><div><h1>JARVIS <small style="font-size:10px;letter-spacing:0;color:#8aa6c8">v10</small></h1><div id="status">Ready</div></div></div>
   <div class="hr"><span id="hdays"></span>
     <select id="hlang"><option value="en-IN">Hinglish</option><option value="en-US">English</option><option value="tanglish">Tanglish</option><option value="hi-IN">हिन्दी</option></select>
     <button class="round" id="voiceBtn" title="Voice reply on/off">🔊</button></div>
@@ -201,7 +201,7 @@ const defaults={profile:{name:''},facts:[],weak:[],log:[],tasks:{},chat:[],start
 let db; try{db=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 db=Object.assign({},defaults,db||{}); db.settings=Object.assign({},defaults.settings,db.settings||{});
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){}};
-const VER='v9';
+const VER='v10';
 if(db.ver!==VER){db.chat=[];db.ver=VER;save()}
 const setStatus=t=>$('#status').textContent=t;
 
@@ -335,7 +335,17 @@ async function oaChat(messages,max){
   throw new Error('Groq: '+msg)}
  const out=((j.choices&&j.choices[0]&&j.choices[0].message&&j.choices[0].message.content)||'').trim();if(!out)throw new Error('Groq returned an empty answer.');return out}
 function hasGemini(){return !!(db.settings.gemini&&db.settings.gemini.trim())}
-async function geminiChat(messages,max){
+async function geminiPick(key){
+ const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200',{headers:{'x-goog-api-key':key}});
+ const j=await r.json().catch(()=>({}));
+ if(!r.ok)throw new Error('Gemini: '+((j.error&&j.error.message)||('HTTP '+r.status)));
+ const ok=(j.models||[]).filter(m=>(m.supportedGenerationMethods||[]).includes('generateContent')&&/^models\/gemini/.test(m.name)&&!/embed|tts|image|live|audio|robotics|computer|learnlm|aqa/i.test(m.name));
+ const ver=n=>{const m=n.match(/gemini-(\d+(?:\.\d+)?)/);return m?parseFloat(m[1]):0};
+ const score=m=>{const n=m.name;return ver(n)*100+(/flash/.test(n)?30:/pro/.test(n)?10:0)-(/lite/.test(n)?15:0)-(/preview|exp|thinking/.test(n)?5:0)-(/-\d{3}$/.test(n)?1:0)};
+ ok.sort((a,b)=>score(b)-score(a));
+ if(!ok.length)throw new Error('Your Gemini key works but no chat model is available for it.');
+ return ok[0].name.replace(/^models\//,'')}
+async function geminiChat(messages,max,retried){
  const key=db.settings.gemini.trim(),model=(db.settings.geminiModel||'gemini-2.5-flash').trim();
  let sys='';const contents=[];
  for(const m of messages){
@@ -353,7 +363,8 @@ async function geminiChat(messages,max){
  if(!r.ok){const msg=(j.error&&j.error.message)||('HTTP '+r.status);
   if(r.status===429||/quota|RESOURCE_EXHAUSTED/i.test(msg))throw new Error('Gemini free limit reached for now. Wait a minute (or until tomorrow), or load the offline brain as backup.');
   if(r.status===400&&/API key/i.test(msg))throw new Error('Gemini key looks wrong. Re-paste it in Me → Gemini brain.');
-  if(r.status===404)throw new Error('Gemini model name not found. Try gemini-2.5-flash in Me → Gemini brain.');
+  if(r.status===404&&!retried){const nm=await geminiPick(key);db.settings.geminiModel=nm;save();try{$('#gmodel').value=nm}catch(e){}return geminiChat(messages,max,true)}
+  if(r.status===404)throw new Error('Gemini model not found. Clear the model box in Me → Gemini brain and tap Save & test.');
   throw new Error('Gemini: '+msg)}
  const parts=(j.candidates&&j.candidates[0]&&j.candidates[0].content&&j.candidates[0].content.parts)||[];
  const out=parts.map(p=>p.text||'').join('').trim();
@@ -543,7 +554,7 @@ $('#voiceChg').onclick=()=>{const l=ttsLang().slice(0,2),p=femalePref();
 $('#gsave').onclick=async()=>{db.settings.gemini=$('#gkey').value.trim();db.settings.geminiModel=$('#gmodel').value.trim()||'gemini-2.5-flash';save();
  if(!db.settings.gemini){return say('Gemini key removed. I will use the offline brain.')}
  tab('talk');const el=addMsg('Testing Gemini…','j');
- try{const t=await geminiChat([{role:'user',content:'Reply with exactly: Gemini brain connected.'}],64);el.textContent='✅ '+t;speak('Gemini brain connected. Ask me anything!')}
+ try{const t=await geminiChat([{role:'user',content:'Reply with exactly: Gemini brain connected.'}],64);el.textContent='✅ '+t+' (model: '+db.settings.geminiModel+')';speak('Gemini brain connected. Ask me anything!')}
  catch(e){el.textContent='❌ '+e.message}};
 async function testBrain(fn,okMsg){tab('talk');const el=addMsg('Testing…','j');try{await fn([{role:'user',content:'Reply with exactly: connected.'}],64);el.textContent='✅ '+okMsg;speak(okMsg)}catch(e){el.textContent='❌ '+e.message}}
 $('#csave').onclick=()=>{db.settings.claude=$('#ckey').value.trim();db.settings.claudeModel=$('#cmodel').value.trim()||'claude-haiku-5-5';save();if(!db.settings.claude)return say('Claude key removed.');testBrain(claudeChat,'Claude brain connected.')};
