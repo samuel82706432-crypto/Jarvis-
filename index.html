@@ -79,7 +79,7 @@ small.n{color:var(--m)}
 <g class="spinA" style="animation-duration:14s"><ellipse cx="50" cy="50" rx="41" ry="14" fill="none" stroke="#ff8a00" stroke-width="1.4" transform="rotate(35 50 50)" opacity=".8"/></g>
 <circle class="pulse" cx="50" cy="50" r="22" fill="url(#gCore)"/>
 <circle cx="50" cy="50" r="7" fill="#fffdea"/>
-</svg><div><h1>JARVIS <small style="font-size:10px;letter-spacing:0;color:#8aa6c8">v16</small></h1><div id="status">Ready</div></div></div>
+</svg><div><h1>JARVIS <small style="font-size:10px;letter-spacing:0;color:#8aa6c8">v17</small></h1><div id="status">Ready</div></div></div>
   <div class="hr"><span id="hdays"></span>
     <select id="hlang"><option value="en-IN">Hinglish</option><option value="en-US">English</option><option value="tanglish">Tanglish</option><option value="ta-IN">தமிழ் (Tamil)</option><option value="hi-IN">हिन्दी</option></select>
     <button class="round" id="voiceBtn" title="Voice reply on/off">🔊</button></div>
@@ -204,7 +204,7 @@ const defaults={profile:{name:''},facts:[],weak:[],log:[],tasks:{},chat:[],start
 let db; try{db=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 db=Object.assign({},defaults,db||{}); db.settings=Object.assign({},defaults.settings,db.settings||{});
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){}};
-const VER='v16';
+const VER='v17';
 if(db.ver!==VER){db.chat=[];db.ver=VER;if(/gpt-oss|qwen3|r1|reason/i.test(db.settings.oaModel||''))db.settings.oaModel='';save()}
 const setStatus=t=>$('#status').textContent=t;
 
@@ -236,19 +236,33 @@ function cleanForSpeech(t){return String(t)
  .replace(/\((model|Quick answer)[^)]*\)/gi,' ')
  .replace(/[*#`_>~|•▶✅❌↩·]/g,' ')
  .replace(/\s*\n+\s*/g,'. ').replace(/\.\s*\./g,'.').replace(/\s{2,}/g,' ').trim()}
-if('speechSynthesis' in window){speechSynthesis.onvoiceschanged=loadVoices;loadVoices()}
+if('speechSynthesis' in window){speechSynthesis.onvoiceschanged=loadVoices;loadVoices();
+ let _vt=0;const _vi=setInterval(()=>{loadVoices();if(voices.length||++_vt>20)clearInterval(_vi)},500);
+ document.addEventListener('pointerdown',function _u(){try{const x=new SpeechSynthesisUtterance(' ');x.volume=0;speechSynthesis.speak(x)}catch(e){}document.removeEventListener('pointerdown',_u)},{once:true})}
+function chunkText(t,n){n=n||190;const out=[];let cur='';
+ for(const x of t.split(/(?<=[.!?।])\s+/)){if(cur&&(cur+' '+x).length>n){out.push(cur);cur=x}else cur=cur?cur+' '+x:x}
+ if(cur)out.push(cur);const r=[];for(const x of out){for(let i=0;i<x.length;i+=n+60)r.push(x.slice(i,i+n+60))}return r}
 function speak(text){if(!db.settings.voiceOn||!('speechSynthesis' in window))return;
- speechSynthesis.cancel();
  const clean=cleanForSpeech(text).slice(0,2000);if(!clean){if(always)startRec();return}
- let cut=clean.slice(0,700);if(clean.length>700){const i=Math.max(cut.lastIndexOf('. '),cut.lastIndexOf('? '),cut.lastIndexOf('! '),cut.lastIndexOf('।'));cut=i>200?cut.slice(0,i+1):cut}
- const v=pickVoice();const l=ttsLang().slice(0,2);
- if(!v&&l!=='en'){if(!window._noVoiceWarned){window._noVoiceWarned=1;addMsg('No '+(l==='ta'?'Tamil':'matching')+' voice on this phone, so I will show text only (speaking it with an English voice sounds bad). Install it: Android Settings → Text-to-speech → Google Text-to-speech → Install voice data. Then reload Jarvis.','j')}if(always)startRec();return}
- const u=new SpeechSynthesisUtterance(cut);if(v){u.voice=v;u.lang=v.lang}else u.lang=ttsLang();
- if(l==='en'){u.pitch=db.settings.pitch||1.25;u.rate=db.settings.rate||1.02}else{u.pitch=Math.min(db.settings.pitch||1,1.05);u.rate=Math.min(db.settings.rate||1,0.95)}
- u.onstart=()=>{speaking=true;$('#orb').classList.add('talk')};
- u.onend=u.onerror=()=>{speaking=false;$('#orb').classList.remove('talk');if(always)startRec()};
+ let cut=clean.slice(0,900);if(clean.length>900){const i=Math.max(cut.lastIndexOf('. '),cut.lastIndexOf('? '),cut.lastIndexOf('! '),cut.lastIndexOf('।'));cut=i>200?cut.slice(0,i+1):cut}
+ const v=pickVoice(),l=ttsLang().slice(0,2);
+ if(!v&&l!=='en'){if(!window._noVoiceWarned){window._noVoiceWarned=1;addMsg('No '+(l==='ta'?'Tamil':'matching')+' voice on this phone, so I will show text only. Install it: Android Settings → Text-to-speech → Google Text-to-speech → Install voice data. Then reload Jarvis.','j')}if(always)startRec();return}
+ const parts=chunkText(cut);let started=false,finished=false,fell=false;
+ const done=()=>{if(finished)return;finished=true;speaking=false;$('#orb').classList.remove('talk');setStatus(live?'Live: just talk…':'Ready');if(always)startRec()};
+ const mk=(t,voice)=>{const u=new SpeechSynthesisUtterance(t);if(voice){u.voice=voice;u.lang=voice.lang}else u.lang=ttsLang();
+  if(l==='en'){u.pitch=db.settings.pitch||1.25;u.rate=db.settings.rate||1.02}else{u.pitch=Math.min(db.settings.pitch||1,1.05);u.rate=Math.min(db.settings.rate||1,0.95)}return u};
+ const run=voice=>{parts.forEach((t,i)=>{const u=mk(t,voice);
+   if(i===0)u.onstart=()=>{started=true;speaking=true;$('#orb').classList.add('talk');setStatus('Speaking…')};
+   u.onerror=e=>{const er=e&&e.error;if(er==='interrupted'||er==='canceled')return;
+    if(voice&&!fell){fell=true;try{speechSynthesis.cancel()}catch(x){}setTimeout(()=>run(null),80);return}
+    setStatus('Voice error: '+(er||'unknown'));done()};
+   if(i===parts.length-1)u.onend=done;
+   try{speechSynthesis.speak(u)}catch(x){done()}})};
+ try{speechSynthesis.resume()}catch(e){}
+ try{speechSynthesis.cancel()}catch(e){}
  try{rec&&rec.abort()}catch(e){}
- speechSynthesis.speak(u)}
+ setTimeout(()=>run(v),120);
+ setTimeout(()=>{if(!started&&!finished&&!fell){fell=true;try{speechSynthesis.cancel()}catch(x){}setTimeout(()=>run(null),80);setTimeout(()=>{if(!started&&!finished){setStatus('Voice did not start. Check media volume / Text-to-speech settings.');done()}},4000)}},4500)}
 
 /* ---------- Voice in ---------- */
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
@@ -468,6 +482,7 @@ async function handle(raw){
  if(live&&/^(stop|stop listening|stop jarvis|bye|goodbye|that's all|band karo)\.?$/.test(t)){setLive(false);return say('Okay, live mode is off. Tap the mic whenever you need me.')}
  if(/(which|what) (brain|ai|model)|brain (are )?(u|you) using|status of brain/.test(t)){const a=[];if(db.settings.claude)a.push('Claude ('+db.settings.claudeModel+')');if(db.settings.gemini)a.push('Gemini ('+db.settings.geminiModel+')');if(db.settings.oaKey)a.push('Groq ('+db.settings.oaModel+')');if(engine)a.push('offline brain');return say(a.length?'I try these brains in order: '+a.join(', then ')+'.':'No brain is connected yet. Add a key in the Me tab.')}
  if(m=text.match(/^(?:deep dive|deep|teach me|test me|quiz me|pyqs?)\s*[:\-]?\s*(.+)$/i)){const kind=/^test|^quiz/i.test(text)?'Give me a full test on':/^pyq/i.test(text)?'Give me NEET PYQs and practice questions (easy to hard) on':'Teach me in full NEET depth:';return askAI(text,kind+' '+m[1])}
+ if(/^(test (your )?voice|voice test|can you (speak|talk)|are you speaking|voice check)/.test(t)){const v=pickVoice();addMsg('Voice check → Voice reply: '+(db.settings.voiceOn?'ON':'OFF (tap the speaker icon at the top)')+' · Language: '+db.settings.lang+' · Voice: '+(v?v.name+' ('+v.lang+')':'none found')+' · Voices on phone: '+voices.length+'. Also check your phone media volume.','j');db.settings.voiceOn=true;save();$('#voiceBtn').textContent='🔊';return say('Hi, this is Jarvis. Can you hear me clearly?')}
  // open apps / sites
  if(m=t.match(/^(?:please\s+)?(?:open|launch|start|खोलो|खोल)\s+(.+)$/)){const name=m[1].replace(/^(the|my)\s+/,'').replace(/\s+(app|website|site|please)$/,'').trim();
   if(APPS[name])return openUrl(APPS[name],name);
